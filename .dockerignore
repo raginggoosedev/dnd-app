@@ -1,0 +1,27 @@
+# VCS and editor
+.git
+.gitignore
+.idea
+.vscode
+*.iml
+
+# Build output and caches (the image builds its own)
+build
+*/build
+.gradle
+*/.gradle
+.kotlin
+*/.kotlin
+out
+*/out
+client/node_modules
+client/dist
+
+# Local config and docs
+.env
+*/.env
+.env.*
+*/.env.*
+docker-compose*.yml
+mise*.toml
+*.md

@@ -1,0 +1,23 @@
+# Gradle / Kotlin
+.gradle/
+build/
+.kotlin/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+out/
+
+# Local config (commit the *.example files instead)
+.env
+.env.*
+!.env.example
+docker-compose.yml
+mise.local.toml
+
+# Client
+client/node_modules/
+client/dist/
+*.tsbuildinfo

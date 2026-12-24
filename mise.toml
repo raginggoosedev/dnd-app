@@ -1,0 +1,37 @@
+# Tool versions and project tasks. See README.md ("Using mise").
+# Keep JAVA_VERSION / BUN_VERSION in the Dockerfile in sync with these.
+
+[tools]
+java = "temurin-27.0.1.1+4"
+bun = "1.5.0"
+
+[tasks."build:client"]
+description = "Install client dependencies and build client/dist"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run build"]
+
+[tasks."build:server"]
+description = "Build the server jar (bundles client/dist if it exists)"
+run = "./gradlew :server:bootJar"
+
+[tasks.build]
+description = "Build the client, then the server jar with the client inside it"
+depends = ["build:client"]
+run = "./gradlew :server:bootJar"
+
+[tasks.test]
+description = "Run server tests and type-check the client"
+run = ["./gradlew :server:test", "cd client && bun install --frozen-lockfile && bun run typecheck"]
+
+[tasks.start]
+description = "Run the built jar (reads server/.env)"
+dir = "{{config_root}}/server"
+run = "java -jar build/libs/server.jar"
+
+[tasks."docker:build"]
+description = "Build the production image"
+run = "docker build --target runtime -t dnd-app ."
+
+[tasks."docker:up"]
+description = "Build and start the stack with docker compose"
+run = "docker compose up --build"

@@ -1,0 +1,27 @@
+# Copy to docker-compose.yml (gitignored) and adjust:
+#   cp docker-compose.example.yml docker-compose.yml
+#   docker compose up --build
+#
+# Default: one stack. A single container serves the client at "/" and the
+# API (e.g. /health) from the same origin.
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+      # If the build fails with UnknownHostException or bun install hangs,
+      # BuildKit's build network can't reach the internet on this host.
+      # Building on the host network avoids it:
+      # network: host
+      args:
+        # Leave empty for same origin. See client/.env.example.
+        VITE_API_URL: ""
+    env_file:
+      - path: server/.env
+        required: false
+    environment:
+      # Fixed inside the container; change the host side of "ports" instead.
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

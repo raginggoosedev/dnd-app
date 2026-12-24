@@ -1,0 +1,63 @@
+package dnd.server
+
+import org.junit.jupiter.api.Test
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+
+/** Uses the stand-in bundle in src/test/resources/static. */
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["app.cors.allowed-origins=https://client.example"],
+)
+class ServerTest {
+
+    @LocalServerPort
+    private var port: Int = 0
+
+    private val http = HttpClient.newHttpClient()
+
+    private fun get(path: String, origin: String? = null): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
+            .apply { origin?.let { header("Origin", it) } }
+            .GET()
+            .build()
+        return http.send(request, HttpResponse.BodyHandlers.ofString())
+    }
+
+    @Test
+    fun `health returns ok as json`() {
+        val res = get("/health")
+        assertEquals(200, res.statusCode())
+        assertContains(res.headers().firstValue("Content-Type").orElse(""), "application/json")
+        assertContains(res.body(), "\"status\":\"ok\"")
+    }
+
+    @Test
+    fun `root and client routes serve index html`() {
+        for (path in listOf("/", "/campaigns", "/campaigns/42/notes")) {
+            val res = get(path)
+            assertEquals(200, res.statusCode(), path)
+            assertContains(res.body(), "test bundle", message = path)
+        }
+    }
+
+    @Test
+    fun `real static files are served and missing ones are 404`() {
+        assertContains(get("/assets/app.js").body(), "asset")
+        assertEquals(404, get("/assets/missing.js").statusCode())
+    }
+
+    @Test
+    fun `configured origins get cors headers`() {
+        val allowed = get("/health", origin = "https://client.example")
+        assertEquals("https://client.example", allowed.headers().firstValue("Access-Control-Allow-Origin").orElse(null))
+        val other = get("/health", origin = "https://evil.example")
+        assertEquals(403, other.statusCode())
+    }
+}
