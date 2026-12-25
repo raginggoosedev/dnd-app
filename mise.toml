@@ -19,9 +19,61 @@ description = "Build the client, then the server jar with the client inside it"
 depends = ["build:client"]
 run = "./gradlew :server:bootJar"
 
+# Dev: the client (Vite, :5173) calls the server (:8080) directly, using the
+# same VITE_API_URL + CORS setup as separately hosted deployments.
+
+[tasks."dev:server"]
+description = "Run the server, restarting on code changes (spring-boot-devtools)"
+env = { CORS_ALLOWED_ORIGINS = "http://localhost:5173" }
+run = """
+# Compile once first so the two Gradle builds below don't race on downloads.
+# Then run two builds side by side: one recompiles on every save, the other
+# runs the app; devtools restarts the app when the compiled classes change.
+# Both run in the background so `wait` (unlike a foreground command) returns
+# as soon as a signal arrives and the trap can stop both.
+./gradlew --console=plain :server:classes
+./gradlew --continuous --quiet --console=plain :server:classes &
+compiler=$!
+./gradlew --console=plain :server:bootRun &
+app=$!
+trap 'kill $compiler $app 2>/dev/null; wait' INT TERM EXIT
+wait $app
+"""
+
+[tasks."dev:client"]
+description = "Run the Vite dev server with hot reload"
+dir = "{{config_root}}/client"
+env = { VITE_API_URL = "http://localhost:8080" }
+run = ["bun install --frozen-lockfile", "bun run dev"]
+
+[tasks.dev]
+description = "Run server and client with hot reload (Ctrl-C stops both)"
+depends = ["dev:server", "dev:client"]
+
+[tasks."clean:server"]
+description = "Delete server build output (server/build)"
+run = "./gradlew :server:clean"
+
+[tasks."clean:client"]
+description = "Delete client build output (client/dist)"
+run = "rm -rf client/dist"
+
+[tasks.clean]
+description = "Delete server and client build output"
+depends = ["clean:server", "clean:client"]
+
+[tasks."test:server"]
+description = "Run server tests"
+run = "./gradlew :server:test"
+
+[tasks."test:client"]
+description = "Type-check the client and run its tests"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run typecheck", "bun run test"]
+
 [tasks.test]
-description = "Run server tests and type-check the client"
-run = ["./gradlew :server:test", "cd client && bun install --frozen-lockfile && bun run typecheck"]
+description = "Run server and client tests"
+depends = ["test:server", "test:client"]
 
 [tasks.start]
 description = "Run the built jar (reads server/.env)"
