@@ -37,11 +37,16 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("tools.jackson.dataformat:jackson-dataformat-yaml") // reads api/openapi.yaml in ApiContractTest
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks.test {
     useJUnitPlatform()
+    // ApiContractTest checks the app against the contract; rerun tests when it changes.
+    val apiSpec = rootProject.layout.projectDirectory.file("api/openapi.yaml")
+    inputs.file(apiSpec).withPathSensitivity(PathSensitivity.NONE).withPropertyName("apiSpec")
+    systemProperty("api.spec", apiSpec.asFile.absolutePath)
 }
 
 tasks.jar {
