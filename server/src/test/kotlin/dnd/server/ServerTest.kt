@@ -3,6 +3,7 @@ package dnd.server
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -11,6 +12,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 /** Uses the stand-in bundle in src/test/resources/static. */
+@Import(TestcontainersConfiguration::class)
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["app.cors.allowed-origins=https://client.example"],
