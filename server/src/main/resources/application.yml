@@ -5,6 +5,18 @@ spring:
     import: optional:file:.env[.properties]
   application:
     name: dnd-server
+  datasource:
+    # Same variables the compose db service is created with (see server/.env.example).
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:dnd}
+    username: ${POSTGRES_USER:dnd}
+    password: ${POSTGRES_PASSWORD:dnd}
+  jpa:
+    # Don't hold a database session open for the whole web request.
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema (src/main/resources/db/migration); Hibernate
+      # only checks at startup that the entities match it.
+      ddl-auto: validate
   web:
     resources:
       # Static files are served by WebConfig (with the SPA fallback) instead.

@@ -14,9 +14,12 @@ server/                      Spring Boot app (Kotlin, package dnd.server)
     DndApplication.kt        entry point
     HealthController.kt      GET /health -> {"status":"ok","time":"..."}
     WebConfig.kt             serves the client (SPA fallback) and CORS
-  src/main/resources/application.yml
-  src/test/                  integration tests (with a stand-in client bundle)
-  .env.example               server config: PORT, CORS_ALLOWED_ORIGINS
+    users/                   User entity and UserRepository (Spring Data JPA)
+  src/main/resources/
+    application.yml
+    db/migration/            Flyway SQL migrations (V1__create_users.sql, ...)
+  src/test/                  integration tests (stand-in client bundle, Postgres via Testcontainers)
+  .env.example               server config: PORT, POSTGRES_*, DB_HOST/DB_PORT, CORS_ALLOWED_ORIGINS
 client/                      Vite + React + TypeScript + Tailwind CSS, managed with bun
   src/App.tsx                status page that polls /health
   src/api.ts                 API base URL (VITE_API_URL) and fetch helpers
@@ -24,11 +27,11 @@ client/                      Vite + React + TypeScript + Tailwind CSS, managed w
 mise.toml                    pinned tool versions (Java, bun) and project tasks
 build.gradle.kts, settings.gradle.kts, gradlew   Gradle build (wrapper pins Gradle)
 Dockerfile                   client-build (bun) -> build (Gradle) -> runtime (JRE)
-docker-compose.example.yml   copy to docker-compose.yml (gitignored)
+docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitignored)
 ```
 
-Stack: Java 27 (Temurin), Kotlin 2.5, Spring Boot 4.2, Gradle 9.9, bun 1.5,
-React 19, Vite 8, TypeScript 7, Tailwind CSS 4.
+Stack: Java 27 (Temurin), Kotlin 2.5, Spring Boot 4.2 (Spring Data JPA, Flyway),
+PostgreSQL 18, Gradle 9.9, bun 1.5, React 19, Vite 8, TypeScript 7, Tailwind CSS 4.
 
 ### How a request is routed
 
@@ -113,27 +116,51 @@ cp client/.env.example client/.env
 | File | Variable | Default | Meaning |
 |---|---|---|---|
 | `server/.env` | `PORT` | `8080` | Port the server listens on |
+| `server/.env` | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `dnd` / `dnd` / `dnd` | Database name and credentials. The server connects with them, and compose's `db` service is created with them |
+| `server/.env` | `DB_HOST` / `DB_PORT` | `localhost` / `5432` | Where the server finds PostgreSQL (compose overrides `DB_HOST` to `db`) |
 | `server/.env` | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed to call the API |
 | `client/.env` | `VITE_API_URL` | empty | Base URL of the server. Empty means same origin |
 
 Real environment variables override `.env` values on the server. `VITE_API_URL`
 is baked into the client at **build time**, so rebuild the client after changing it.
 
+## Database
+
+The server needs PostgreSQL. `docker-compose.yml.example` includes one (`db`,
+Postgres 18, data in the `db-data` volume), published on host port 5432. It
+reads its database name and credentials from `server/.env`, the same values the
+server connects with, so `server/.env` must exist before `docker compose up`.
+Postgres only applies them when it first creates the volume. To change them
+later, use `ALTER USER` in psql, or reset with `docker compose down -v`.
+
+- **Schema:** owned by [Flyway](https://documentation.red-gate.com/flyway). Migrations in
+  `server/src/main/resources/db/migration` run automatically when the server starts. To change the
+  schema, add a new file (`V2__add_something.sql`, ...). Never edit a migration that has already
+  been applied anywhere.
+- **Entities:** Hibernate doesn't create tables (`ddl-auto: validate`). It only checks at startup
+  that the entities in `dnd.server` match the migrated schema, and refuses to start if they don't.
+- **Tests:** `./gradlew :server:test` starts a throwaway Postgres container with
+  Testcontainers, so Docker must be running. No local database needed.
+- **psql:** `docker compose exec db psql -U dnd -d dnd`
+- **Reset (deletes all data):** `docker compose down -v`
+
 ## Running it
 
 ### One stack (default)
 
-With mise:
+With mise (start just the database from compose first):
 
 ```sh
+cp docker-compose.yml.example docker-compose.yml
+docker compose up -d db
 mise run build
 mise run start                 # http://localhost:8080
 ```
 
-With Docker:
+With Docker (app and database):
 
 ```sh
-cp docker-compose.example.yml docker-compose.yml
+cp docker-compose.yml.example docker-compose.yml
 docker compose up --build      # http://localhost:8080
 ```
 
@@ -142,8 +169,8 @@ Opening `/` shows the status page. `/health` returns JSON.
 ### Hosting the client and server separately
 
 1. **Server:** build it with `mise run build:server` (API-only if `client/dist` is absent),
-   or use the Docker image. Set `CORS_ALLOWED_ORIGINS` to the client's origin, e.g.
-   `CORS_ALLOWED_ORIGINS=https://app.example.com`.
+   or use the Docker image. Point `DB_HOST`/`DB_PORT` and the `POSTGRES_*` variables at your PostgreSQL, and set
+   `CORS_ALLOWED_ORIGINS` to the client's origin, e.g. `CORS_ALLOWED_ORIGINS=https://app.example.com`.
 2. **Client:** set `VITE_API_URL=https://api.example.com` in `client/.env`, run
    `mise run build:client`, and upload `client/dist/` to any static host. Configure the host to
    serve `index.html` for unknown paths so client routes work.
@@ -157,6 +184,9 @@ rebuild. `bun run preview` (in `client/`) serves the build on http://localhost:4
 docker build --target runtime -t dnd-app .
 docker run -p 8080:8080 --env-file server/.env dnd-app
 ```
+
+The container needs a reachable PostgreSQL. Inside Docker, `localhost` is the container itself, so
+set `DB_HOST` to the database's real host.
 
 The image runs as a non-root user. Its healthcheck calls `/health`. Pass
 `--build-arg VITE_API_URL=...` to bake a different server URL into the bundled client.

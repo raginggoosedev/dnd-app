@@ -1,10 +1,31 @@
 # Copy to docker-compose.yml (gitignored) and adjust:
-#   cp docker-compose.example.yml docker-compose.yml
+#   cp docker-compose.yml.example docker-compose.yml
+#   cp server/.env.example server/.env    # database credentials live here
 #   docker compose up --build
 #
-# Default: one stack. A single container serves the client at "/" and the
-# API (e.g. /health) from the same origin.
+# Default: one stack. The app container serves the client at "/" and the
+# API (e.g. /health) from the same origin; db is its PostgreSQL.
 services:
+  db:
+    image: postgres:18-alpine
+    # POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD come from server/.env,
+    # the same values the server connects with.
+    env_file:
+      - path: server/.env
+        required: true
+    ports:
+      # `mise run start` / server/.env connect here.
+      - "5432:5432"
+    volumes:
+      # Postgres 18+ images keep data under /var/lib/postgresql/<major>/.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   app:
     build:
       context: .
@@ -18,10 +39,19 @@ services:
         VITE_API_URL: ""
     env_file:
       - path: server/.env
-        required: false
+        required: true
     environment:
       # Fixed inside the container; change the host side of "ports" instead.
       PORT: "8080"
+      # Reach the db container over the compose network (overrides server/.env).
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "8080:8080"
     restart: unless-stopped
+
+volumes:
+  db-data:
