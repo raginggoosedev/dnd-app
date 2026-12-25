@@ -20,6 +20,7 @@ server/                      Spring Boot app (Kotlin, package dnd.server)
 client/                      Vite + React + TypeScript + Tailwind CSS, managed with bun
   src/App.tsx                status page that polls /health
   src/api.ts                 API base URL (VITE_API_URL) and fetch helpers
+  src/*.test.ts(x)           Vitest + Testing Library tests (jsdom); setup in src/test/
   .env.example               client config: VITE_API_URL
 mise.toml                    pinned tool versions (Java, bun) and project tasks
 build.gradle.kts, settings.gradle.kts, gradlew   Gradle build (wrapper pins Gradle)
@@ -89,7 +90,9 @@ mise tasks      # list the available tasks
 | `mise run build:client` | Build only the client into `client/dist` |
 | `mise run build:server` | Build only the jar (bundles `client/dist` if present, otherwise API-only) |
 | `mise run start` | Run the built jar from `server/`, reading `server/.env` |
-| `mise run test` | Server tests, then client type check |
+| `mise run test` | Server and client tests, run in parallel |
+| `mise run test:server` | Server integration tests (JUnit, `server/src/test`) |
+| `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
 | `mise run docker:build` | Build the production image `dnd-app` |
 | `mise run docker:up` | Build and start the stack with docker compose |
 

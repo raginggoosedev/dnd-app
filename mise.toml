@@ -19,9 +19,18 @@ description = "Build the client, then the server jar with the client inside it"
 depends = ["build:client"]
 run = "./gradlew :server:bootJar"
 
+[tasks."test:server"]
+description = "Run server tests"
+run = "./gradlew :server:test"
+
+[tasks."test:client"]
+description = "Type-check the client and run its tests"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run typecheck", "bun run test"]
+
 [tasks.test]
-description = "Run server tests and type-check the client"
-run = ["./gradlew :server:test", "cd client && bun install --frozen-lockfile && bun run typecheck"]
+description = "Run server and client tests"
+depends = ["test:server", "test:client"]
 
 [tasks.start]
 description = "Run the built jar (reads server/.env)"
