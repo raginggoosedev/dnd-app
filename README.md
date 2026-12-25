@@ -8,12 +8,14 @@ pointed at any running server.
 ## Repo overview
 
 ```
+api/openapi.yaml             the API contract (OpenAPI 3.0.3), the only hand-edited API definition
 server/                      Spring Boot app (Kotlin, package dnd.server)
   build.gradle.kts           packages client/dist into the jar under /static
   src/main/kotlin/dnd/server/
     DndApplication.kt        entry point
     HealthController.kt      GET /health -> {"status":"ok","time":"..."}
     WebConfig.kt             serves the client (SPA fallback) and CORS
+    health/api/              generated from api/openapi.yaml (interfaces + DTOs); never edit
     users/                   User entity and UserRepository (Spring Data JPA)
   src/main/resources/
     application.yml
@@ -27,6 +29,7 @@ client/                      Vite + React + TypeScript + Tailwind CSS, managed w
   .env.example               client config: VITE_API_URL
 mise.toml                    pinned tool versions (Java, bun) and project tasks
 build.gradle.kts, settings.gradle.kts, gradlew   Gradle build (wrapper pins Gradle)
+buildSrc/                    Gradle build logic: the API code generator task (pins the generator version)
 Dockerfile                   client-build (bun) -> build (Gradle) -> runtime (JRE)
 docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitignored)
 ```
@@ -98,6 +101,8 @@ mise tasks      # list the available tasks
 | `mise run test` | Server and client tests, run in parallel |
 | `mise run test:server` | Server integration tests (JUnit, `server/src/test`) |
 | `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
+| `mise run generate:server` | Generate server interfaces and DTOs from `api/openapi.yaml`. See [API contract](#api-contract) |
+| `mise run check:generated` | Fail if generated API code is stale or edited, or an `api/` folder holds hand-written files |
 | `mise run clean` | Delete server and client build output |
 | `mise run clean:server` | Delete `server/build` |
 | `mise run clean:client` | Delete `client/dist` |
@@ -128,6 +133,42 @@ mise run dev                   # open http://localhost:5173
 Change the version in `mise.toml` and run `mise install`. The Dockerfile pins
 the same versions in `JAVA_VERSION` and `BUN_VERSION`, so update those too.
 For Gradle, run `./gradlew wrapper --gradle-version <x.y.z>`.
+
+## API contract
+
+`api/openapi.yaml` is the single, hand-edited definition of the API. Server
+code is generated from it and committed:
+
+```
+server/src/main/kotlin/dnd/server/
+  health/
+    HealthController.kt     hand-written: implements HealthApi
+    api/                    generated: HealthApi.kt (interface), HealthResponse.kt (DTO)
+  common/api/               generated: schemas used by more than one feature
+```
+
+- **Features come from tags.** Each operation has exactly one tag, and the tag decides its
+  package: `Health` -> `dnd.server.health.api`. A schema used only by one feature's operations is
+  generated into that feature's `api/`. A schema used by several features goes to `common/api/`.
+- **`api/` folders are generated.** Every generated file starts with
+  `// Generated from api/openapi.yaml by mise run generate:server. Do not edit.` Regenerating
+  overwrites those files and deletes the ones the spec no longer produces (removed operations,
+  renamed schemas). Files without that header are never touched, but don't put hand-written code
+  in `api/`: `check:generated` fails on it. Controllers live in the feature folder itself. If you
+  copy generated code into a hand-written file, remove the header.
+- **Generator settings** are in `server/build.gradle.kts` (`generateServerApi`). The generator
+  version is pinned in `buildSrc/build.gradle.kts`.
+
+Workflow:
+
+1. Edit `api/openapi.yaml`.
+2. `mise run generate:server`
+3. Implement or update the controller until it compiles.
+4. Commit the spec, the generated files and the implementation together.
+
+`mise run check:generated` regenerates and fails if anything in an `api/` folder
+changed (you forgot step 2, or a generated file was edited by hand), or if an
+`api/` folder contains a file without the header.
 
 ## Configuration
 

@@ -11,8 +11,25 @@ dir = "{{config_root}}/client"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
 [tasks."generate:server"]
-description = "Generate Kotlin API interfaces and DTOs from api/openapi.yaml (server/build/generated/openapi)"
-run = "./gradlew :server:openApiGenerate"
+description = "Generate API interfaces and DTOs from api/openapi.yaml into server <feature>/api packages"
+run = "./gradlew :server:generateServerApi"
+
+[tasks."check:generated"]
+description = "Fail if generated API code is stale or edited, or api/ folders hold hand-written files"
+run = """
+set -eu
+snapshot() { find server/src/main/kotlin -path '*/api/*' -type f -exec cksum {} + | sort -k3; }
+before=$(snapshot)
+./gradlew --console=plain :server:checkServerApiFolders :server:generateServerApi
+after=$(snapshot)
+if [ "$before" != "$after" ]; then
+  echo "Generated API code was out of date with api/openapi.yaml (now regenerated):" >&2
+  diff <(echo "$before") <(echo "$after") | grep '^[<>]' | awk '{print "  " $4}' | sort -u >&2
+  echo "Run 'mise run generate:server' and commit the result." >&2
+  exit 1
+fi
+echo "Generated API code is up to date."
+"""
 
 [tasks."build:server"]
 description = "Build the server jar (bundles client/dist if it exists)"

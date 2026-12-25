@@ -4,7 +4,6 @@ plugins {
     kotlin("plugin.jpa")
     id("org.springframework.boot")
     id("io.spring.dependency-management")
-    id("org.openapi.generator")
 }
 
 kotlin {
@@ -24,6 +23,7 @@ allOpen {
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -67,27 +67,41 @@ tasks.processResources {
 }
 
 // ---------- API contract code generation ----------
-// Generates Kotlin interfaces (dnd.api) and DTOs (dnd.api.model) from
-// api/openapi.yaml into build/generated/openapi. Run on demand with
-// `mise run generate:server`. Not yet wired into compilation.
-openApiGenerate {
-    generatorName.set("kotlin-spring")
-    inputSpec.set(rootProject.file("api/openapi.yaml").path)
-    outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
-    apiPackage.set("dnd.api")
-    modelPackage.set("dnd.api.model")
-    configOptions.set(
+// `mise run generate:server` generates Spring interfaces and DTOs from
+// api/openapi.yaml into each feature's api package (operations tagged `Health`
+// -> dnd.server.health.api). The output is committed; files in api/ folders are
+// never edited by hand. Task implementation: buildSrc/src/main/kotlin.
+val apiSourceRoot = layout.projectDirectory.dir("src/main/kotlin")
+
+tasks.register<GenerateServerApi>("generateServerApi") {
+    group = "api contract"
+    description = "Generates interfaces and DTOs from api/openapi.yaml into <feature>/api packages"
+    spec.set(rootProject.layout.projectDirectory.file("api/openapi.yaml"))
+    sourceRoot.set(apiSourceRoot)
+    basePackage.set("dnd.server")
+    workDir.set(layout.buildDirectory.dir("openapi"))
+    generatorOptions.set(
         mapOf(
-            "useSpringBoot4" to "true",        // Jakarta EE + Jackson 3
-            "interfaceOnly" to "true",         // interfaces only, no controller stubs
-            "skipDefaultInterface" to "true",  // no default method bodies: implementers must override
-            "useTags" to "true",               // one interface per tag (Health -> HealthApi)
-            "useResponseEntity" to "false",    // return DTOs directly, e.g. getHealth(): HealthResponse
-            "useBeanValidation" to "true",     // jakarta.validation annotations from spec constraints
-            "documentationProvider" to "none", // no springdoc annotations
-            "annotationLibrary" to "none",     // no swagger annotations
-            "exceptionHandler" to "false",     // no generated global exception handler
-            "gradleBuildFile" to "false",      // no standalone build file in the output
+            "useSpringBoot4" to "true",         // Jakarta EE + Jackson 3
+            "interfaceOnly" to "true",          // interfaces only, no controller stubs
+            "skipDefaultInterface" to "true",   // no default method bodies: implementers must override
+            "useTags" to "true",                // one interface per tag (Health -> HealthApi)
+            "useResponseEntity" to "false",     // return DTOs directly, e.g. getHealth(): HealthResponse
+            "useBeanValidation" to "true",      // jakarta.validation annotations from spec constraints
+            "documentationProvider" to "none",  // no springdoc annotations
+            "annotationLibrary" to "none",      // no swagger annotations
+            "exceptionHandler" to "false",      // no generated global exception handler
+            "enumPropertyNaming" to "UPPERCASE", // enum constants like OK, not ok
+            // Serialize/deserialize optional fields exactly as the spec says (omit, not null).
+            "generateJsonIncludeAnnotations" to "true",
+            "generateJsonSetterNullsAnnotations" to "true",
         ),
     )
+}
+
+tasks.register<CheckServerApiFolders>("checkServerApiFolders") {
+    group = "api contract"
+    description = "Fails if an api/ folder contains hand-written files"
+    sourceRoot.set(apiSourceRoot)
+    basePackage.set("dnd.server")
 }
