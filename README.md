@@ -20,6 +20,7 @@ server/                      Spring Boot app (Kotlin, package dnd.server)
 client/                      Vite + React + TypeScript + Tailwind CSS, managed with bun
   src/App.tsx                status page that polls /health
   src/api.ts                 API base URL (VITE_API_URL) and fetch helpers
+  src/*.test.ts(x)           Vitest + Testing Library tests (jsdom); setup in src/test/
   .env.example               client config: VITE_API_URL
 mise.toml                    pinned tool versions (Java, bun) and project tasks
 build.gradle.kts, settings.gradle.kts, gradlew   Gradle build (wrapper pins Gradle)
@@ -28,7 +29,7 @@ docker-compose.example.yml   copy to docker-compose.yml (gitignored)
 ```
 
 Stack: Java 27 (Temurin), Kotlin 2.5, Spring Boot 4.2, Gradle 9.9, bun 1.5,
-React 19, Vite 8, TypeScript 7, Tailwind CSS 4.
+React 19, Vite 8, TypeScript 7, Tailwind CSS 4, Vitest 5.
 
 ### How a request is routed
 
@@ -85,15 +86,40 @@ mise tasks      # list the available tasks
 
 | Task | What it does |
 |---|---|
+| `mise run dev` | Run the server and client together with hot reload (Ctrl-C stops both). See [Development](#development) |
+| `mise run dev:server` | Server only, on :8080, restarting on Kotlin/resource changes |
+| `mise run dev:client` | Client only, Vite on :5173, with hot module reload |
 | `mise run build` | Build the client, then the server jar with the client inside (`server/build/libs/server.jar`) |
 | `mise run build:client` | Build only the client into `client/dist` |
 | `mise run build:server` | Build only the jar (bundles `client/dist` if present, otherwise API-only) |
 | `mise run start` | Run the built jar from `server/`, reading `server/.env` |
-| `mise run test` | Server tests, then client type check |
-| `mise run docker:build` | Build the production image `dnd-app` |
-| `mise run docker:up` | Build and start the stack with docker compose |
+| `mise run test` | Server and client tests, run in parallel |
+| `mise run test:server` | Server integration tests (JUnit, `server/src/test`) |
+| `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
+| `mise run clean` | Delete server and client build output |
+| `mise run clean:server` | Delete `server/build` |
+| `mise run clean:client` | Delete `client/dist` |
+| `mise run docker:build` | Build the production image `dnd-app` (see [Troubleshooting](#troubleshooting-build-cant-reach-the-network) if it can't reach the network) |
+| `mise run docker:up` | Build and start the stack with docker compose (needs `docker-compose.yml`, copied from the example) |
 
-Dev servers with hot reload aren't set up yet.
+### Development
+
+```sh
+mise run dev                   # open http://localhost:5173
+```
+
+- **Client:** Vite serves it on :5173 and updates the browser on save.
+- **Server:** runs on :8080. A background Gradle build recompiles on save, and
+  spring-boot-devtools restarts the app (about 2s).
+- **How they connect:** the client calls the server directly. The dev tasks set
+  `VITE_API_URL=http://localhost:8080` for the client and
+  `CORS_ALLOWED_ORIGINS=http://localhost:5173` for the server. This is the same
+  mechanism used when the two are hosted separately, so there's no proxy and no
+  route list to maintain.
+- **Use :5173, not :8080.** The server on :8080 serves whatever was last built
+  into `client/dist`, which may be out of date.
+- **Ports are fixed** (`strictPort`). If 5173 is taken, Vite exits instead of
+  moving to another port, which would break the CORS origin.
 
 ### Updating tool versions
 
