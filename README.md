@@ -96,6 +96,9 @@ mise tasks      # list the available tasks
 | `mise run test` | Server and client tests, run in parallel |
 | `mise run test:server` | Server integration tests (JUnit, `server/src/test`) |
 | `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
+| `mise run clean` | Delete server and client build output |
+| `mise run clean:server` | Delete `server/build` |
+| `mise run clean:client` | Delete `client/dist` |
 | `mise run docker:build` | Build the production image `dnd-app` (see [Troubleshooting](#troubleshooting-build-cant-reach-the-network) if it can't reach the network) |
 | `mise run docker:up` | Build and start the stack with docker compose (needs `docker-compose.yml`, copied from the example) |
 

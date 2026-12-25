@@ -50,6 +50,18 @@ run = ["bun install --frozen-lockfile", "bun run dev"]
 description = "Run server and client with hot reload (Ctrl-C stops both)"
 depends = ["dev:server", "dev:client"]
 
+[tasks."clean:server"]
+description = "Delete server build output (server/build)"
+run = "./gradlew :server:clean"
+
+[tasks."clean:client"]
+description = "Delete client build output (client/dist)"
+run = "rm -rf client/dist"
+
+[tasks.clean]
+description = "Delete server and client build output"
+depends = ["clean:server", "clean:client"]
+
 [tasks."test:server"]
 description = "Run server tests"
 run = "./gradlew :server:test"
