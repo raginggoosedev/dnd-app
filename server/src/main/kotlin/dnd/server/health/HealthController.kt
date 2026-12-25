@@ -1,14 +1,13 @@
 package dnd.server
 
-import org.springframework.web.bind.annotation.GetMapping
+import dnd.server.health.api.HealthApi
+import dnd.server.health.api.HealthResponse
 import org.springframework.web.bind.annotation.RestController
-import java.time.Instant
-
-data class HealthResponse(val status: String, val time: Instant)
+import java.time.OffsetDateTime
 
 @RestController
-class HealthController {
+class HealthController : HealthApi {
 
-    @GetMapping("/health")
-    fun health(): HealthResponse = HealthResponse(status = "ok", time = Instant.now())
+    override fun getHealth(): HealthResponse =
+        HealthResponse(status = HealthResponse.Status.OK, time = OffsetDateTime.now())
 }
