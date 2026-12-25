@@ -1,0 +1,51 @@
+openapi: 3.0.3
+
+info:
+  title: dnd-app API
+  version: 0.1.0
+  description: |
+    The contract between the dnd-app server and client. This file is the only
+    hand-edited definition of the API: server interfaces and DTOs, and client
+    schemas, are generated from it.
+
+servers:
+  - url: /
+    description: Same origin as the client (default single-stack setup)
+
+tags:
+  - name: Health
+    description: Server status
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check that the server is up
+      description: Returns 200 whenever the server can handle requests.
+      # Public: no authentication, even once other endpoints require it.
+      security: []
+      responses:
+        "200":
+          description: The server is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, time]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          description: Always `ok` when the server can respond.
+        time:
+          type: string
+          format: date-time
+          description: Server time when the response was generated (ISO 8601).
+          example: "2026-12-25T12:00:00Z"
