@@ -25,7 +25,6 @@ class User(
     @Column(nullable = false, length = 254)
     var email: String,
 
-    /** A password hash (e.g. bcrypt/argon2), never the password itself. */
     @Column(name = "password_hash", nullable = false)
     var passwordHash: String,
 
