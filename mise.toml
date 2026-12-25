@@ -10,6 +10,10 @@ description = "Install client dependencies and build client/dist"
 dir = "{{config_root}}/client"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
+[tasks."generate:server"]
+description = "Generate Kotlin API interfaces and DTOs from api/openapi.yaml (server/build/generated/openapi)"
+run = "./gradlew :server:openApiGenerate"
+
 [tasks."build:server"]
 description = "Build the server jar (bundles client/dist if it exists)"
 run = "./gradlew :server:bootJar"

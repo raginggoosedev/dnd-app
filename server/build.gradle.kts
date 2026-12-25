@@ -4,6 +4,7 @@ plugins {
     kotlin("plugin.jpa")
     id("org.springframework.boot")
     id("io.spring.dependency-management")
+    id("org.openapi.generator")
 }
 
 kotlin {
@@ -63,4 +64,30 @@ tasks.processResources {
     from(clientDist) {
         into("static")
     }
+}
+
+// ---------- API contract code generation ----------
+// Generates Kotlin interfaces (dnd.api) and DTOs (dnd.api.model) from
+// api/openapi.yaml into build/generated/openapi. Run on demand with
+// `mise run generate:server`. Not yet wired into compilation.
+openApiGenerate {
+    generatorName.set("kotlin-spring")
+    inputSpec.set(rootProject.file("api/openapi.yaml").path)
+    outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
+    apiPackage.set("dnd.api")
+    modelPackage.set("dnd.api.model")
+    configOptions.set(
+        mapOf(
+            "useSpringBoot4" to "true",        // Jakarta EE + Jackson 3
+            "interfaceOnly" to "true",         // interfaces only, no controller stubs
+            "skipDefaultInterface" to "true",  // no default method bodies: implementers must override
+            "useTags" to "true",               // one interface per tag (Health -> HealthApi)
+            "useResponseEntity" to "false",    // return DTOs directly, e.g. getHealth(): HealthResponse
+            "useBeanValidation" to "true",     // jakarta.validation annotations from spec constraints
+            "documentationProvider" to "none", // no springdoc annotations
+            "annotationLibrary" to "none",     // no swagger annotations
+            "exceptionHandler" to "false",     // no generated global exception handler
+            "gradleBuildFile" to "false",      // no standalone build file in the output
+        ),
+    )
 }
