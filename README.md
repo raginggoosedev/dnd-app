@@ -15,6 +15,7 @@ server/                      Spring Boot app (Kotlin, package dnd.server)
   src/main/kotlin/dnd/server/
     DndApplication.kt        entry point
     WebConfig.kt             serves the client (SPA fallback) and CORS
+    docs/DocsConfig.kt       Swagger UI at /docs (only when DEBUG=true)
     health/
       HealthController.kt    implements HealthApi: GET /health
       api/                   generated from api/openapi.yaml (HealthApi, HealthResponse); never edit
@@ -22,8 +23,9 @@ server/                      Spring Boot app (Kotlin, package dnd.server)
   src/main/resources/
     application.yml
     db/migration/            Flyway SQL migrations (V1__create_users.sql, ...)
-  src/test/                  integration tests incl. ApiContractTest (Postgres via Testcontainers)
-  .env.example               server config: PORT, POSTGRES_*, DB_HOST/DB_PORT, CORS_ALLOWED_ORIGINS
+    docs/index.html          the Swagger UI page (the spec is copied in from api/openapi.yaml at build time)
+  src/test/                  integration tests incl. ApiContractTest and the /docs tests (Postgres via Testcontainers)
+  .env.example               server config: PORT, DEBUG, POSTGRES_*, DB_HOST/DB_PORT, CORS_ALLOWED_ORIGINS
 client/                      Vite + React + TypeScript + Tailwind CSS, managed with bun
   openapi-ts.config.ts       API client generator settings
   eslint.config.js           lint rules, incl. "API calls only through the generated fetchers"
@@ -49,6 +51,7 @@ docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitig
 | | Spring Boot (Web MVC, Data JPA, Flyway, Validation) | 4.2.1 | `build.gradle.kts` |
 | | Gradle | 9.9.4 | `gradle/wrapper/gradle-wrapper.properties` |
 | | openapi-generator (kotlin-spring) | 7.29.0 | `buildSrc/build.gradle.kts` |
+| | Swagger UI (`org.webjars:swagger-ui`, for `/docs`) | 5.36.0 | `server/build.gradle.kts` |
 | Database | PostgreSQL | 18 | `docker-compose.yml.example`, Testcontainers |
 | Client | React | 19.3 | `client/package.json` |
 | | Vite | 8.4 | `client/package.json` |
@@ -159,6 +162,9 @@ mise run dev                   # open http://localhost:5173
   route list to maintain.
 - **Use :5173, not :8080.** The server on :8080 serves whatever was last built
   into `client/dist`, which may be out of date.
+- **API docs:** the dev tasks also set `DEBUG=true` for the server, so Swagger UI for
+  `api/openapi.yaml` is at http://localhost:8080/docs. It's served by the server, so it's on
+  :8080, not :5173.
 - **Ports are fixed** (`strictPort`). If 5173 is taken, Vite exits instead of
   moving to another port, which would break the CORS origin.
 
@@ -191,6 +197,10 @@ spec is enforced by the Kotlin and TypeScript compilers, `ApiContractTest`
 `mise run check:generated` (generated code must match the spec) and
 `mise run lint:client` (no API calls that bypass the generated fetchers).
 
+While `DEBUG=true`, browse and try out the contract at `/docs` (Swagger UI,
+showing the same `api/openapi.yaml`). `/docs` is a static page, not an API
+endpoint, so it isn't in the spec and `ApiContractTest` deliberately ignores it.
+
 **To add, change or remove an endpoint, follow [docs/endpoints.md](docs/endpoints.md).**
 
 ## Configuration
@@ -205,6 +215,7 @@ cp client/.env.example client/.env
 | File | Variable | Default | Meaning |
 |---|---|---|---|
 | `server/.env` | `PORT` | `8080` | Port the server listens on |
+| `server/.env` | `DEBUG` | `false` | Development mode. `true` serves Swagger UI at `/docs`. Keep it `false` in production. Spring Boot also prints its auto-configuration report and debug logs when it's `true` |
 | `server/.env` | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `dnd` / `dnd` / `dnd` | Database name and credentials. The server connects with them, and compose's `db` service is created with them |
 | `server/.env` | `DB_HOST` / `DB_PORT` | `localhost` / `5432` | Where the server finds PostgreSQL (compose overrides `DB_HOST` to `db`) |
 | `server/.env` | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed to call the API |
@@ -276,6 +287,8 @@ docker run -p 8080:8080 --env-file server/.env dnd-app
 
 The container needs a reachable PostgreSQL. Inside Docker, `localhost` is the container itself, so
 set `DB_HOST` to the database's real host.
+
+`/docs` (Swagger UI) is off unless the container gets `DEBUG=true`. Leave it off in production.
 
 The image runs as a non-root user. Its healthcheck calls `/health`. Pass
 `--build-arg VITE_API_URL=...` to bake a different server URL into the bundled client.

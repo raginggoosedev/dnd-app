@@ -30,6 +30,20 @@ The generated code is committed. You never write a route, a request/response
 type or a fetch call by hand. If the API needs to change, change the spec and
 regenerate.
 
+## Browsing the contract
+
+When the server runs with `DEBUG=true` (on by default under `mise run dev`),
+http://localhost:8080/docs shows Swagger UI for `api/openapi.yaml`: every
+endpoint, its parameters, request and response schemas, and status codes.
+
+- It shows the spec as built into the running server. After editing
+  `api/openapi.yaml`, it updates once the server restarts, which `mise run dev`
+  does automatically.
+- **"Try it out" sends real requests** to the running server, so once write endpoints
+  exist, it changes real data.
+- It's for development only: with `DEBUG=false` (the default, and what production
+  uses) nothing is served at `/docs`.
+
 ## Rules
 
 1. **Never edit generated code.** Every generated file starts with
@@ -118,6 +132,9 @@ components:
 ```sh
 mise run generate          # both sides; or generate:server / generate:client
 ```
+
+Tip: open http://localhost:8080/docs to check the new operation reads the way
+you intended before implementing it.
 
 This produces:
 
@@ -260,3 +277,6 @@ mise run check:generated && mise run lint:client && mise run test
   next to the generated folder.
 - **`lint:client` reports `fetch` or an `./api/...` import.** Call the generated fetcher
   from `./api` instead. If the endpoint doesn't exist yet, add it to the spec first.
+- **`/docs` shows the client app or returns 404.** The running server doesn't have
+  `DEBUG=true`. Set it in `server/.env` (not `server/.env.example`), or use `mise run dev`,
+  which sets it for you, then restart the server. `mise run start` reads `server/.env`.
