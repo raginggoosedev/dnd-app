@@ -145,6 +145,46 @@ run = ["bun install --frozen-lockfile", "bun run lint:api"]
 description = "Run all linters: server, client and API contract"
 depends = ["lint:server", "lint:client", "lint:api"]
 
+# Formatting. format* rewrites files; format:check* only reports (used by CI).
+# Kotlin: ktlint via Spotless (build.gradle.kts). Everything else: Prettier
+# (.prettierrc.json, .prettierignore). Generated code is never formatted.
+
+[tasks."format:server"]
+description = "Format Kotlin and Gradle scripts with ktlint (Spotless)"
+run = "./gradlew --console=plain spotlessApply"
+
+[tasks."format:client"]
+description = "Format the client sources with Prettier"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format"]
+
+[tasks."format:api"]
+description = "Format the API contract, redocly.yaml, README, docs and workflows with Prettier"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format:api"]
+
+[tasks.format]
+description = "Format everything: server, client, API contract and docs"
+depends = ["format:server", "format:client", "format:api"]
+
+[tasks."format:check:server"]
+description = "Check Kotlin formatting without changing files (shows what format:server would change)"
+run = "./gradlew --console=plain spotlessCheck"
+
+[tasks."format:check:client"]
+description = "Check client formatting without changing files"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format:check"]
+
+[tasks."format:check:api"]
+description = "Check formatting of the API contract, redocly.yaml, README, docs and workflows without changing files"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format:check:api"]
+
+[tasks."format:check"]
+description = "Check all formatting without changing files"
+depends = ["format:check:server", "format:check:client", "format:check:api"]
+
 [tasks."test:server"]
 description = "Run server tests"
 run = "./gradlew :server:test"
