@@ -8,6 +8,26 @@ export const zHealthResponse = z.object({
 });
 
 /**
+ * A game/campaign.
+ */
+export const zCampaignResponse = z.object({
+    id: z.uuid(),
+    name: z.string().max(100),
+    description: z.string(),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true })
+});
+
+/**
  * The server is running.
  */
 export const zGetHealthResponse = zHealthResponse;
+
+export const zGetCampaignByIdPath = z.object({
+    id: z.uuid()
+});
+
+/**
+ * The campaign.
+ */
+export const zGetCampaignByIdResponse = zCampaignResponse;

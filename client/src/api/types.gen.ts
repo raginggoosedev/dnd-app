@@ -15,6 +15,32 @@ export type HealthResponse = {
     time: string;
 };
 
+/**
+ * A game/campaign.
+ */
+export type CampaignResponse = {
+    /**
+     * The campaign's ID.
+     */
+    id: string;
+    /**
+     * The campaign's name.
+     */
+    name: string;
+    /**
+     * The campaign's description.
+     */
+    description: string;
+    /**
+     * When the campaign was created.
+     */
+    createdAt: string;
+    /**
+     * When the campaign was last changed.
+     */
+    updatedAt: string;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -30,3 +56,31 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type GetCampaignByIdData = {
+    body?: never;
+    path: {
+        /**
+         * The campaign's ID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{id}';
+};
+
+export type GetCampaignByIdErrors = {
+    /**
+     * No campaign with the specified ID exists.
+     */
+    404: unknown;
+};
+
+export type GetCampaignByIdResponses = {
+    /**
+     * The campaign.
+     */
+    200: CampaignResponse;
+};
+
+export type GetCampaignByIdResponse = GetCampaignByIdResponses[keyof GetCampaignByIdResponses];

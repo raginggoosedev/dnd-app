@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
-import { zGetHealthResponse } from './zod.gen';
+import type { GetCampaignByIdData, GetCampaignByIdErrors, GetCampaignByIdResponses, GetHealthData, GetHealthResponses } from './types.gen';
+import { zGetCampaignByIdPath, zGetCampaignByIdResponse, zGetHealthResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -34,5 +34,21 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
     }).parseAsync(data),
     responseValidator: async (data) => await zGetHealthResponse.parseAsync(data),
     url: '/health',
+    ...options
+});
+
+/**
+ * Get campaign by ID
+ *
+ * Returns 200 if a campaign with the specified ID exists, returns 404 otherwise.
+ */
+export const getCampaignById = <ThrowOnError extends boolean = false>(options: Options<GetCampaignByIdData, ThrowOnError>): RequestResult<GetCampaignByIdResponses, GetCampaignByIdErrors, ThrowOnError> => (options.client ?? client).get<GetCampaignByIdResponses, GetCampaignByIdErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetCampaignByIdPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetCampaignByIdResponse.parseAsync(data),
+    url: '/api/v1/campaigns/{id}',
     ...options
 });
