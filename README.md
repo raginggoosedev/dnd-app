@@ -8,33 +8,56 @@ pointed at any running server.
 ## Repo overview
 
 ```
-api/openapi.yaml             the API contract (OpenAPI 3.0.3), the only hand-edited API definition
+api/openapi.yaml             the API contract (OpenAPI 3.0.3): the single source of truth for the API
+docs/endpoints.md            how to add, change and remove endpoints
 server/                      Spring Boot app (Kotlin, package dnd.server)
-  build.gradle.kts           packages client/dist into the jar under /static
+  build.gradle.kts           server build, API generator settings, packages client/dist into the jar
   src/main/kotlin/dnd/server/
     DndApplication.kt        entry point
-    HealthController.kt      GET /health -> {"status":"ok","time":"..."}
     WebConfig.kt             serves the client (SPA fallback) and CORS
-    health/api/              generated from api/openapi.yaml (interfaces + DTOs); never edit
+    health/
+      HealthController.kt    implements HealthApi: GET /health
+      api/                   generated from api/openapi.yaml (HealthApi, HealthResponse); never edit
     users/                   User entity and UserRepository (Spring Data JPA)
   src/main/resources/
     application.yml
     db/migration/            Flyway SQL migrations (V1__create_users.sql, ...)
-  src/test/                  integration tests (stand-in client bundle, Postgres via Testcontainers)
+  src/test/                  integration tests incl. ApiContractTest (Postgres via Testcontainers)
   .env.example               server config: PORT, POSTGRES_*, DB_HOST/DB_PORT, CORS_ALLOWED_ORIGINS
 client/                      Vite + React + TypeScript + Tailwind CSS, managed with bun
+  openapi-ts.config.ts       API client generator settings
+  eslint.config.js           lint rules, incl. "API calls only through the generated fetchers"
   src/App.tsx                status page that polls /health
-  src/api.ts                 API base URL (VITE_API_URL) and fetch helpers
+  src/api/                   generated from api/openapi.yaml (fetchers, types, Zod schemas); never edit
+  src/api-client.ts          runtime settings for the generated client (base URL) and error messages
   src/*.test.ts(x)           Vitest + Testing Library tests (jsdom); setup in src/test/
   .env.example               client config: VITE_API_URL
 mise.toml                    pinned tool versions (Java, bun) and project tasks
 build.gradle.kts, settings.gradle.kts, gradlew   Gradle build (wrapper pins Gradle)
-buildSrc/                    Gradle build logic: the API code generator task (pins the generator version)
+buildSrc/                    Gradle build logic: the server API generator task (pins openapi-generator)
 Dockerfile                   client-build (bun) -> build (Gradle) -> runtime (JRE)
 docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitignored)
 ```
 
-Stack: Java 27 (Temurin), Kotlin 2.5, Spring Boot 4.2 (Spring Data JPA, Flyway), PostgreSQL 18, Gradle 9.9, bun 1.5, React 19, Vite 8, Vitest 5, TypeScript 7, Tailwind CSS 4.
+### Stack
+
+| | Tool | Version | Pinned in |
+|---|---|---|---|
+| Runtime | Java (Temurin) | 27.0.1.1 | `mise.toml`, `Dockerfile` |
+| | bun | 1.5.0 | `mise.toml`, `Dockerfile` |
+| Server | Kotlin | 2.5.0 | `build.gradle.kts` |
+| | Spring Boot (Web MVC, Data JPA, Flyway, Validation) | 4.2.1 | `build.gradle.kts` |
+| | Gradle | 9.9.4 | `gradle/wrapper/gradle-wrapper.properties` |
+| | openapi-generator (kotlin-spring) | 7.29.0 | `buildSrc/build.gradle.kts` |
+| Database | PostgreSQL | 18 | `docker-compose.yml.example`, Testcontainers |
+| Client | React | 19.3 | `client/package.json` |
+| | Vite | 8.4 | `client/package.json` |
+| | TypeScript | 5.9.3 | `client/package.json` (5.9: openapi-ts and typescript-eslint don't support TypeScript 7) |
+| | Tailwind CSS | 4.3 | `client/package.json` |
+| | Zod | 4.6 | `client/package.json` |
+| | @hey-api/openapi-ts | 0.99.0 | `client/package.json` |
+| | ESLint (+ typescript-eslint 8.77) | 10.17 | `client/package.json` |
+| | Vitest | 5.1 | `client/package.json` |
 
 ### How a request is routed
 
@@ -91,21 +114,32 @@ mise tasks      # list the available tasks
 
 | Task | What it does |
 |---|---|
+| **Development** | |
 | `mise run dev` | Run the server and client together with hot reload (Ctrl-C stops both). See [Development](#development) |
 | `mise run dev:server` | Server only, on :8080, restarting on Kotlin/resource changes |
 | `mise run dev:client` | Client only, Vite on :5173, with hot module reload |
+| **API contract** (see [docs/endpoints.md](docs/endpoints.md)) | |
+| `mise run generate` | Generate server and client code from `api/openapi.yaml` (both of the below) |
+| `mise run generate:server` | Server interfaces and DTOs into `server/.../<feature>/api/` |
+| `mise run generate:client` | Client fetchers, types and Zod schemas into `client/src/api/` |
+| `mise run check:generated` | Fail if any generated code is out of date with the spec or was edited (both of the below) |
+| `mise run check:generated:server` | Server only. Also fails if an `api/` folder holds hand-written files |
+| `mise run check:generated:client` | Client only. Also fails if `client/src/api/` holds files the generator didn't produce |
+| **Checks** | |
+| `mise run lint:client` | ESLint for the client, including the rules that force API calls through the generated fetchers |
+| `mise run test` | Server and client tests, run in parallel |
+| `mise run test:server` | Server tests (JUnit, `server/src/test`), including `ApiContractTest`. Needs Docker (Testcontainers) |
+| `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
+| **Build and run** | |
 | `mise run build` | Build the client, then the server jar with the client inside (`server/build/libs/server.jar`) |
 | `mise run build:client` | Build only the client into `client/dist` |
 | `mise run build:server` | Build only the jar (bundles `client/dist` if present, otherwise API-only) |
 | `mise run start` | Run the built jar from `server/`, reading `server/.env` |
-| `mise run test` | Server and client tests, run in parallel |
-| `mise run test:server` | Server integration tests (JUnit, `server/src/test`) |
-| `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
-| `mise run generate:server` | Generate server interfaces and DTOs from `api/openapi.yaml`. See [API contract](#api-contract) |
-| `mise run check:generated` | Fail if generated API code is stale or edited, or an `api/` folder holds hand-written files |
+| **Clean** | |
 | `mise run clean` | Delete server and client build output |
 | `mise run clean:server` | Delete `server/build` |
 | `mise run clean:client` | Delete `client/dist` |
+| **Docker** | |
 | `mise run docker:build` | Build the production image `dnd-app` (see [Troubleshooting](#troubleshooting-build-cant-reach-the-network) if it can't reach the network) |
 | `mise run docker:up` | Build and start the stack with docker compose (needs `docker-compose.yml`, copied from the example) |
 
@@ -134,41 +168,30 @@ Change the version in `mise.toml` and run `mise install`. The Dockerfile pins
 the same versions in `JAVA_VERSION` and `BUN_VERSION`, so update those too.
 For Gradle, run `./gradlew wrapper --gradle-version <x.y.z>`.
 
+Upgrading either API generator (openapi-generator in `buildSrc/build.gradle.kts`,
+`@hey-api/openapi-ts` in `client/package.json`) changes the generated code: run
+`mise run generate` and commit the result in the same change.
+
 ## API contract
 
-`api/openapi.yaml` is the single, hand-edited definition of the API. Server
-code is generated from it and committed:
+**`api/openapi.yaml` is the single source of truth for the API.** It's the only
+place endpoints, requests, responses and status codes are defined, and it's
+written by hand. Everything else comes from it:
 
-```
-server/src/main/kotlin/dnd/server/
-  health/
-    HealthController.kt     hand-written: implements HealthApi
-    api/                    generated: HealthApi.kt (interface), HealthResponse.kt (DTO)
-  common/api/               generated: schemas used by more than one feature
-```
+- **Server:** `mise run generate:server` generates a Kotlin interface and DTOs per feature
+  (`server/.../health/api/HealthApi.kt`). Every interface must be implemented by a
+  controller, and controllers declare no routes of their own.
+- **Client:** `mise run generate:client` generates one fetcher per endpoint, plus TypeScript
+  types and Zod schemas (`client/src/api/`). The client calls the API only through these
+  fetchers, and they validate every response at runtime.
 
-- **Features come from tags.** Each operation has exactly one tag, and the tag decides its
-  package: `Health` -> `dnd.server.health.api`. A schema used only by one feature's operations is
-  generated into that feature's `api/`. A schema used by several features goes to `common/api/`.
-- **`api/` folders are generated.** Every generated file starts with
-  `// Generated from api/openapi.yaml by mise run generate:server. Do not edit.` Regenerating
-  overwrites those files and deletes the ones the spec no longer produces (removed operations,
-  renamed schemas). Files without that header are never touched, but don't put hand-written code
-  in `api/`: `check:generated` fails on it. Controllers live in the feature folder itself. If you
-  copy generated code into a hand-written file, remove the header.
-- **Generator settings** are in `server/build.gradle.kts` (`generateServerApi`). The generator
-  version is pinned in `buildSrc/build.gradle.kts`.
+Generated code is committed and never edited by hand. Strict adherence to the
+spec is enforced by the Kotlin and TypeScript compilers, `ApiContractTest`
+(server routes must match the spec and come from the generated interfaces),
+`mise run check:generated` (generated code must match the spec) and
+`mise run lint:client` (no API calls that bypass the generated fetchers).
 
-Workflow:
-
-1. Edit `api/openapi.yaml`.
-2. `mise run generate:server`
-3. Implement or update the controller until it compiles.
-4. Commit the spec, the generated files and the implementation together.
-
-`mise run check:generated` regenerates and fails if anything in an `api/` folder
-changed (you forgot step 2, or a generated file was edited by hand), or if an
-`api/` folder contains a file without the header.
+**To add, change or remove an endpoint, follow [docs/endpoints.md](docs/endpoints.md).**
 
 ## Configuration
 
