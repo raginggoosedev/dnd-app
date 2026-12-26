@@ -41,23 +41,23 @@ docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitig
 
 ### Stack
 
-| | Tool | Version | Pinned in |
-|---|---|---|---|
-| Runtime | Java (Temurin) | 27.0.1.1 | `mise.toml`, `Dockerfile` |
-| | bun | 1.5.0 | `mise.toml`, `Dockerfile` |
-| Server | Kotlin | 2.5.0 | `build.gradle.kts` |
-| | Spring Boot (Web MVC, Data JPA, Flyway, Validation) | 4.2.1 | `build.gradle.kts` |
-| | Gradle | 9.9.4 | `gradle/wrapper/gradle-wrapper.properties` |
-| | openapi-generator (kotlin-spring) | 7.29.0 | `buildSrc/build.gradle.kts` |
-| Database | PostgreSQL | 18 | `docker-compose.yml.example`, Testcontainers |
-| Client | React | 19.3 | `client/package.json` |
-| | Vite | 8.4 | `client/package.json` |
-| | TypeScript | 5.9.3 | `client/package.json` (5.9: openapi-ts and typescript-eslint don't support TypeScript 7) |
-| | Tailwind CSS | 4.3 | `client/package.json` |
-| | Zod | 4.6 | `client/package.json` |
-| | @hey-api/openapi-ts | 0.99.0 | `client/package.json` |
-| | ESLint (+ typescript-eslint 8.77) | 10.17 | `client/package.json` |
-| | Vitest | 5.1 | `client/package.json` |
+|          | Tool                                                | Version  | Pinned in                                                                                |
+| -------- | --------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| Runtime  | Java (Temurin)                                      | 27.0.1.1 | `mise.toml`, `Dockerfile`                                                                |
+|          | bun                                                 | 1.5.0    | `mise.toml`, `Dockerfile`                                                                |
+| Server   | Kotlin                                              | 2.5.0    | `build.gradle.kts`                                                                       |
+|          | Spring Boot (Web MVC, Data JPA, Flyway, Validation) | 4.2.1    | `build.gradle.kts`                                                                       |
+|          | Gradle                                              | 9.9.4    | `gradle/wrapper/gradle-wrapper.properties`                                               |
+|          | openapi-generator (kotlin-spring)                   | 7.29.0   | `buildSrc/build.gradle.kts`                                                              |
+| Database | PostgreSQL                                          | 18       | `docker-compose.yml.example`, Testcontainers                                             |
+| Client   | React                                               | 19.3     | `client/package.json`                                                                    |
+|          | Vite                                                | 8.4      | `client/package.json`                                                                    |
+|          | TypeScript                                          | 5.9.3    | `client/package.json` (5.9: openapi-ts and typescript-eslint don't support TypeScript 7) |
+|          | Tailwind CSS                                        | 4.3      | `client/package.json`                                                                    |
+|          | Zod                                                 | 4.6      | `client/package.json`                                                                    |
+|          | @hey-api/openapi-ts                                 | 0.99.0   | `client/package.json`                                                                    |
+|          | ESLint (+ typescript-eslint 8.77)                   | 10.17    | `client/package.json`                                                                    |
+|          | Vitest                                              | 5.1      | `client/package.json`                                                                    |
 
 ### How a request is routed
 
@@ -112,36 +112,36 @@ mise tasks      # list the available tasks
 
 ### Tasks
 
-| Task | What it does |
-|---|---|
-| **Development** | |
-| `mise run dev` | Run the server and client together with hot reload (Ctrl-C stops both). See [Development](#development) |
-| `mise run dev:server` | Server only, on :8080, restarting on Kotlin/resource changes |
-| `mise run dev:client` | Client only, Vite on :5173, with hot module reload |
-| **API contract** (see [docs/endpoints.md](docs/endpoints.md)) | |
-| `mise run generate` | Generate server and client code from `api/openapi.yaml` (both of the below) |
-| `mise run generate:server` | Server interfaces and DTOs into `server/.../<feature>/api/` |
-| `mise run generate:client` | Client fetchers, types and Zod schemas into `client/src/api/` |
-| `mise run check:generated` | Fail if any generated code is out of date with the spec or was edited (both of the below) |
-| `mise run check:generated:server` | Server only. Also fails if an `api/` folder holds hand-written files |
-| `mise run check:generated:client` | Client only. Also fails if `client/src/api/` holds files the generator didn't produce |
-| **Checks** | |
-| `mise run lint:client` | ESLint for the client, including the rules that force API calls through the generated fetchers |
-| `mise run test` | Server and client tests, run in parallel |
-| `mise run test:server` | Server tests (JUnit, `server/src/test`), including `ApiContractTest`. Needs Docker (Testcontainers) |
-| `mise run test:client` | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`) |
-| **Build and run** | |
-| `mise run build` | Build the client, then the server jar with the client inside (`server/build/libs/server.jar`) |
-| `mise run build:client` | Build only the client into `client/dist` |
-| `mise run build:server` | Build only the jar (bundles `client/dist` if present, otherwise API-only) |
-| `mise run start` | Run the built jar from `server/`, reading `server/.env` |
-| **Clean** | |
-| `mise run clean` | Delete server and client build output |
-| `mise run clean:server` | Delete `server/build` |
-| `mise run clean:client` | Delete `client/dist` |
-| **Docker** | |
-| `mise run docker:build` | Build the production image `dnd-app` (see [Troubleshooting](#troubleshooting-build-cant-reach-the-network) if it can't reach the network) |
-| `mise run docker:up` | Build and start the stack with docker compose (needs `docker-compose.yml`, copied from the example) |
+| Task                                                          | What it does                                                                                                                              |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Development**                                               |                                                                                                                                           |
+| `mise run dev`                                                | Run the server and client together with hot reload (Ctrl-C stops both). See [Development](#development)                                   |
+| `mise run dev:server`                                         | Server only, on :8080, restarting on Kotlin/resource changes                                                                              |
+| `mise run dev:client`                                         | Client only, Vite on :5173, with hot module reload                                                                                        |
+| **API contract** (see [docs/endpoints.md](docs/endpoints.md)) |                                                                                                                                           |
+| `mise run generate`                                           | Generate server and client code from `api/openapi.yaml` (both of the below)                                                               |
+| `mise run generate:server`                                    | Server interfaces and DTOs into `server/.../<feature>/api/`                                                                               |
+| `mise run generate:client`                                    | Client fetchers, types and Zod schemas into `client/src/api/`                                                                             |
+| `mise run check:generated`                                    | Fail if any generated code is out of date with the spec or was edited (both of the below)                                                 |
+| `mise run check:generated:server`                             | Server only. Also fails if an `api/` folder holds hand-written files                                                                      |
+| `mise run check:generated:client`                             | Client only. Also fails if `client/src/api/` holds files the generator didn't produce                                                     |
+| **Checks**                                                    |                                                                                                                                           |
+| `mise run lint:client`                                        | ESLint for the client, including the rules that force API calls through the generated fetchers                                            |
+| `mise run test`                                               | Server and client tests, run in parallel                                                                                                  |
+| `mise run test:server`                                        | Server tests (JUnit, `server/src/test`), including `ApiContractTest`. Needs Docker (Testcontainers)                                       |
+| `mise run test:client`                                        | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`)                                                                       |
+| **Build and run**                                             |                                                                                                                                           |
+| `mise run build`                                              | Build the client, then the server jar with the client inside (`server/build/libs/server.jar`)                                             |
+| `mise run build:client`                                       | Build only the client into `client/dist`                                                                                                  |
+| `mise run build:server`                                       | Build only the jar (bundles `client/dist` if present, otherwise API-only)                                                                 |
+| `mise run start`                                              | Run the built jar from `server/`, reading `server/.env`                                                                                   |
+| **Clean**                                                     |                                                                                                                                           |
+| `mise run clean`                                              | Delete server and client build output                                                                                                     |
+| `mise run clean:server`                                       | Delete `server/build`                                                                                                                     |
+| `mise run clean:client`                                       | Delete `client/dist`                                                                                                                      |
+| **Docker**                                                    |                                                                                                                                           |
+| `mise run docker:build`                                       | Build the production image `dnd-app` (see [Troubleshooting](#troubleshooting-build-cant-reach-the-network) if it can't reach the network) |
+| `mise run docker:up`                                          | Build and start the stack with docker compose (needs `docker-compose.yml`, copied from the example)                                       |
 
 ### Development
 
@@ -202,13 +202,13 @@ cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-| File | Variable | Default | Meaning |
-|---|---|---|---|
-| `server/.env` | `PORT` | `8080` | Port the server listens on |
+| File          | Variable                                              | Default               | Meaning                                                                                                       |
+| ------------- | ----------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `server/.env` | `PORT`                                                | `8080`                | Port the server listens on                                                                                    |
 | `server/.env` | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `dnd` / `dnd` / `dnd` | Database name and credentials. The server connects with them, and compose's `db` service is created with them |
-| `server/.env` | `DB_HOST` / `DB_PORT` | `localhost` / `5432` | Where the server finds PostgreSQL (compose overrides `DB_HOST` to `db`) |
-| `server/.env` | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed to call the API |
-| `client/.env` | `VITE_API_URL` | empty | Base URL of the server. Empty means same origin |
+| `server/.env` | `DB_HOST` / `DB_PORT`                                 | `localhost` / `5432`  | Where the server finds PostgreSQL (compose overrides `DB_HOST` to `db`)                                       |
+| `server/.env` | `CORS_ALLOWED_ORIGINS`                                | empty                 | Comma-separated browser origins allowed to call the API                                                       |
+| `client/.env` | `VITE_API_URL`                                        | empty                 | Base URL of the server. Empty means same origin                                                               |
 
 Real environment variables override `.env` values on the server. `VITE_API_URL`
 is baked into the client at **build time**, so rebuild the client after changing it.
