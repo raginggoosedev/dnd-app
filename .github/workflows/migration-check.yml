@@ -1,0 +1,106 @@
+# Checks the Flyway migrations (server/src/main/resources/db/migration) against a real
+# PostgreSQL before they reach master:
+#
+#   1. Fresh install: every migration applied to an empty database.
+#   2. Upgrade: master's migrations first (what an existing database already has), then
+#      this branch's on top. Flyway refuses to continue if an already-applied migration
+#      was edited (checksum mismatch) or if a new migration is numbered below one that's
+#      already applied, so this catches both. On pull requests GitHub checks out the
+#      branch merged with master, so this is what deploying the merge would do.
+#   3. Entities match: the server starts against the upgraded database with Flyway off,
+#      so only Hibernate's startup check (ddl-auto: validate) runs.
+
+name: Migration Check
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+# A newer push to the same branch or pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MIGRATIONS: server/src/main/resources/db/migration
+  # Same Flyway version Spring Boot uses (see the server's dependencies).
+  FLYWAY_IMAGE: flyway/flyway:12.11.0
+  PGHOST: localhost
+  PGUSER: dnd
+  PGPASSWORD: dnd
+
+jobs:
+  migration-check:
+    name: Migration check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      # Same major version as docker-compose.yml.example and the tests.
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: dnd
+          POSTGRES_PASSWORD: dnd
+          POSTGRES_DB: fresh
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dnd -d fresh"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fresh install
+        run: |
+          docker run --rm --network host -v "$PWD/$MIGRATIONS:/flyway/sql:ro" "$FLYWAY_IMAGE" \
+            -url=jdbc:postgresql://localhost:5432/fresh -user="$PGUSER" -password="$PGPASSWORD" migrate
+
+      - name: Create the upgrade database
+        run: psql -d fresh -c "CREATE DATABASE upgrade"
+
+      - name: Check out master
+        run: |
+          git fetch --no-tags --depth=1 origin master
+          git worktree add "$RUNNER_TEMP/master" FETCH_HEAD
+
+      - name: "Upgrade: apply master's migrations"
+        run: |
+          docker run --rm --network host -v "$RUNNER_TEMP/master/$MIGRATIONS:/flyway/sql:ro" "$FLYWAY_IMAGE" \
+            -url=jdbc:postgresql://localhost:5432/upgrade -user="$PGUSER" -password="$PGPASSWORD" migrate
+
+      - name: "Upgrade: apply this branch's migrations on top"
+        run: |
+          docker run --rm --network host -v "$PWD/$MIGRATIONS:/flyway/sql:ro" "$FLYWAY_IMAGE" \
+            -url=jdbc:postgresql://localhost:5432/upgrade -user="$PGUSER" -password="$PGPASSWORD" migrate
+
+      # Installs the pinned tools from mise.toml (Java) and caches them.
+      - uses: jdx/mise-action@v5
+
+      # Caches Gradle's dependencies and build cache between runs.
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the server
+        run: ./gradlew --console=plain :server:bootJar
+
+      # Without a web server the app starts, runs Hibernate's schema validation, and exits:
+      # 0 if the entities match the migrated schema, non-zero (with the mismatch) if not.
+      - name: Entities match the migrated schema
+        env:
+          DB_HOST: localhost
+          DB_PORT: "5432"
+          POSTGRES_DB: upgrade
+          POSTGRES_USER: dnd
+          POSTGRES_PASSWORD: dnd
+        run: |
+          timeout 120 java -jar server/build/libs/server.jar \
+            --spring.main.web-application-type=none \
+            --spring.flyway.enabled=false
