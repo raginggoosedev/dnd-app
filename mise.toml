@@ -76,7 +76,7 @@ run = "./gradlew :server:bootJar"
 
 [tasks."dev:server"]
 description = "Run the server, restarting on code changes (spring-boot-devtools)"
-env = { CORS_ALLOWED_ORIGINS = "http://localhost:5173" }
+env = { CORS_ALLOWED_ORIGINS = "http://localhost:5173", DEBUG = "true" }
 run = """
 # Compile once first so the two Gradle builds below don't race on downloads.
 # Then run two builds side by side: one recompiles on every save, the other

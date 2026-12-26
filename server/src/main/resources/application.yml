@@ -26,6 +26,7 @@ server:
   port: ${PORT:8080}
 
 app:
+  debug: ${DEBUG:false}
   cors:
     # Comma-separated origins allowed to call the API from a browser, e.g.
     # https://app.example.com. Empty = same-origin only (the default stack).
