@@ -24,6 +24,9 @@ spring:
 
 server:
   port: ${PORT:8080}
+  mime-mappings:
+    # Content type for /docs/openapi.yaml (Spring doesn't know .yaml by default).
+    yaml: application/yaml
 
 app:
   debug: ${DEBUG:false}
