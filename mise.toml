@@ -14,6 +14,11 @@ run = ["bun install --frozen-lockfile", "bun run build"]
 description = "Generate API interfaces and DTOs from api/openapi.yaml into server <feature>/api packages"
 run = "./gradlew :server:generateServerApi"
 
+[tasks."generate:client"]
+description = "Generate the API client (types, Zod schemas, fetchers) from api/openapi.yaml into client/src/api"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run generate"]
+
 [tasks."check:generated"]
 description = "Fail if generated API code is stale or edited, or api/ folders hold hand-written files"
 run = """
