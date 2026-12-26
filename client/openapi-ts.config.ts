@@ -17,7 +17,8 @@ export default defineConfig({
     // version. Base URL and other runtime settings come from src/api-client.ts.
     { name: "@hey-api/client-fetch", runtimeConfigPath: "./src/api-client" },
     "@hey-api/typescript",
-    "zod",
+    // OpenAPI date-time is RFC 3339, which allows UTC offsets ("-05:00") as well as "Z".
+    { name: "zod", dates: { offset: true } },
     // One fetcher per operation; validates requests and responses with the Zod schemas.
     { name: "@hey-api/sdk", validator: true },
   ],

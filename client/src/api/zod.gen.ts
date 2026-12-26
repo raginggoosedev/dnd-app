@@ -4,7 +4,7 @@ import * as z from 'zod';
 
 export const zHealthResponse = z.object({
     status: z.enum(['ok']),
-    time: z.iso.datetime()
+    time: z.iso.datetime({ offset: true })
 });
 
 /**
