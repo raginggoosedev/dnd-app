@@ -29,14 +29,18 @@ depends = ["generate:server", "generate:client"]
 [tasks."check:generated:server"]
 description = "Fail if generated server API code is stale or edited, or api/ folders hold hand-written files"
 run = """
+# POSIX sh (CI runners use dash): snapshots go to temp files, compared with cmp.
 set -eu
+before=$(mktemp)
+after=$(mktemp)
+trap 'rm -f "$before" "$after"' EXIT
 snapshot() { find server/src/main/kotlin -path '*/api/*' -type f -exec cksum {} + | sort -k3; }
-before=$(snapshot)
+snapshot > "$before"
 ./gradlew --console=plain :server:checkServerApiFolders :server:generateServerApi
-after=$(snapshot)
-if [ "$before" != "$after" ]; then
+snapshot > "$after"
+if ! cmp -s "$before" "$after"; then
   echo "Generated server API code was out of date with api/openapi.yaml (now regenerated):" >&2
-  diff <(echo "$before") <(echo "$after") | grep '^[<>]' | awk '{print "  " $4}' | sort -u >&2
+  diff "$before" "$after" | sed -n 's/^[<>] //p' | awk '{print "  " $3}' | sort -u >&2
   echo "Run 'mise run generate:server' and commit the result." >&2
   exit 1
 fi
@@ -46,15 +50,19 @@ echo "Generated server API code is up to date."
 [tasks."check:generated:client"]
 description = "Fail if the generated API client (client/src/api) is stale, edited, or holds hand-written files"
 run = """
-set -eu
+# POSIX sh (CI runners use dash): snapshots go to temp files, compared with cmp.
 # src/api is wiped and rewritten on every run, so edited or added files show up as changes.
+set -eu
+before=$(mktemp)
+after=$(mktemp)
+trap 'rm -f "$before" "$after"' EXIT
 snapshot() { if [ -d client/src/api ]; then find client/src/api -type f -exec cksum {} + | sort -k3; fi; }
-before=$(snapshot)
+snapshot > "$before"
 (cd client && bun install --frozen-lockfile > /dev/null && bun run --silent generate > /dev/null)
-after=$(snapshot)
-if [ "$before" != "$after" ]; then
+snapshot > "$after"
+if ! cmp -s "$before" "$after"; then
   echo "Generated API client was out of date with api/openapi.yaml (now regenerated):" >&2
-  diff <(echo "$before") <(echo "$after") | grep '^[<>]' | awk '{print "  " $4}' | sort -u >&2
+  diff "$before" "$after" | sed -n 's/^[<>] //p' | awk '{print "  " $3}' | sort -u >&2
   echo "Run 'mise run generate:client' and commit the result." >&2
   exit 1
 fi
