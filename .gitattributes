@@ -1,0 +1,4 @@
+# Generated from api/openapi.yaml by `mise run generate:server`: collapsed in
+# GitHub diffs and excluded from language stats. Never edit these by hand.
+server/src/main/kotlin/dnd/server/*/api/** linguist-generated=true
+client/src/api/** linguist-generated=true

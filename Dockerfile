@@ -22,6 +22,7 @@ FROM eclipse-temurin:${JAVA_VERSION}-jdk AS build
 WORKDIR /app
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle gradle
+COPY buildSrc buildSrc
 COPY server/build.gradle.kts server/
 # Resolve dependencies in their own layer so source edits don't re-download them.
 RUN --mount=type=cache,target=/root/.gradle \

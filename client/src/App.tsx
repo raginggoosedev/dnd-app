@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { apiUrl, getHealth, type Health } from "./api";
+import { getHealth, type HealthResponse } from "./api";
+import { apiErrorMessage, apiUrl } from "./api-client";
 
 type State =
   | { kind: "loading" }
-  | { kind: "ok"; health: Health }
+  | { kind: "ok"; health: HealthResponse }
   | { kind: "down"; error: string };
 
 const POLL_MS = 10_000;
@@ -16,11 +17,11 @@ export default function App() {
     const check = () => {
       controller.abort();
       controller = new AbortController();
-      getHealth(controller.signal)
-        .then((health) => setState({ kind: "ok", health }))
+      getHealth({ signal: controller.signal, throwOnError: true })
+        .then(({ data }) => setState({ kind: "ok", health: data }))
         .catch((e: unknown) => {
           if (e instanceof DOMException && e.name === "AbortError") return;
-          setState({ kind: "down", error: e instanceof Error ? e.message : String(e) });
+          setState({ kind: "down", error: apiErrorMessage(e) });
         });
     };
     check();
