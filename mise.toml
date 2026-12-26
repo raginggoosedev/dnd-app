@@ -193,6 +193,56 @@ run = ["bun install --frozen-lockfile", "bun run format:check:api"]
 description = "Check all formatting without changing files"
 depends = ["format:check:server", "format:check:client", "format:check:api"]
 
+# Everything CI checks (except the migration check, which needs database services),
+# run locally before pushing. Each check task runs its parts one after another, keeps
+# going after a failure, and lists every failure at the end. Nothing is reformatted,
+# but the generated-code checks do regenerate stale code in place.
+
+[tasks."check:server"]
+description = "Run every server check: lint, formatting, generated code, tests and build"
+run = """
+failed=""
+for task in lint:server format:check:server check:generated:server test:server build:server; do
+  echo "==> mise run $task"
+  mise run "$task" || failed="$failed $task"
+done
+if [ -n "$failed" ]; then
+  echo "Server checks failed:$failed" >&2
+  exit 1
+fi
+echo "All server checks passed."
+"""
+
+[tasks."check:client"]
+description = "Run every client check: lint, formatting, generated code, tests and build"
+run = """
+failed=""
+for task in lint:client format:check:client check:generated:client test:client build:client; do
+  echo "==> mise run $task"
+  mise run "$task" || failed="$failed $task"
+done
+if [ -n "$failed" ]; then
+  echo "Client checks failed:$failed" >&2
+  exit 1
+fi
+echo "All client checks passed."
+"""
+
+[tasks.check]
+description = "Run every check: server, client, and the API contract's lint and formatting"
+run = """
+failed=""
+for task in check:server check:client lint:api format:check:api; do
+  echo "==> mise run $task"
+  mise run "$task" || failed="$failed $task"
+done
+if [ -n "$failed" ]; then
+  echo "Checks failed:$failed" >&2
+  exit 1
+fi
+echo "All checks passed."
+"""
+
 [tasks."test:server"]
 description = "Run server tests"
 run = "./gradlew :server:test"

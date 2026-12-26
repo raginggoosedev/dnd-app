@@ -10,6 +10,8 @@ pointed at any running server.
 ```
 api/openapi.yaml             the API contract (OpenAPI 3.0.3): the single source of truth for the API
 docs/endpoints.md            how to add, change and remove endpoints
+docs/checks.md               linting, formatting, checks and CI
+.github/workflows/           CI: build and test, lint and format, API contract, migration check
 server/                      Spring Boot app (Kotlin, package dnd.server)
   build.gradle.kts           server build, API generator settings, packages client/dist into the jar
   src/main/kotlin/dnd/server/
@@ -32,7 +34,10 @@ client/                      Vite + React + TypeScript + Tailwind CSS, managed w
   src/api-client.ts          runtime settings for the generated client (base URL) and error messages
   src/*.test.ts(x)           Vitest + Testing Library tests (jsdom); setup in src/test/
   .env.example               client config: VITE_API_URL
-mise.toml                    pinned tool versions (Java, bun) and project tasks
+mise.toml                    pinned tool versions (Java, bun, ktlint) and project tasks
+.editorconfig                editor and ktlint settings
+.prettierrc.json, .prettierignore   Prettier settings (client, API contract, docs)
+redocly.yaml                 lint rules for the API contract
 build.gradle.kts, settings.gradle.kts, gradlew   Gradle build (wrapper pins Gradle)
 buildSrc/                    Gradle build logic: the server API generator task (pins openapi-generator)
 Dockerfile                   client-build (bun) -> build (Gradle) -> runtime (JRE)
@@ -49,6 +54,7 @@ docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitig
 |          | Spring Boot (Web MVC, Data JPA, Flyway, Validation) | 4.2.1    | `build.gradle.kts`                                                                       |
 |          | Gradle                                              | 9.9.4    | `gradle/wrapper/gradle-wrapper.properties`                                               |
 |          | openapi-generator (kotlin-spring)                   | 7.29.0   | `buildSrc/build.gradle.kts`                                                              |
+|          | Spotless (+ ktlint 1.8.0)                           | 8.12.0   | `build.gradle.kts`, ktlint also in `mise.toml`                                           |
 | Database | PostgreSQL                                          | 18       | `docker-compose.yml.example`, Testcontainers                                             |
 | Client   | React                                               | 19.3     | `client/package.json`                                                                    |
 |          | Vite                                                | 8.4      | `client/package.json`                                                                    |
@@ -57,6 +63,8 @@ docker-compose.yml.example   app + PostgreSQL; copy to docker-compose.yml (gitig
 |          | Zod                                                 | 4.6      | `client/package.json`                                                                    |
 |          | @hey-api/openapi-ts                                 | 0.99.0   | `client/package.json`                                                                    |
 |          | ESLint (+ typescript-eslint 8.77)                   | 10.17    | `client/package.json`                                                                    |
+|          | Prettier                                            | 3.10.3   | `client/package.json`                                                                    |
+|          | Redocly CLI                                         | 2.99.0   | `client/package.json`                                                                    |
 |          | Vitest                                              | 5.1      | `client/package.json`                                                                    |
 
 ### How a request is routed
@@ -125,8 +133,22 @@ mise tasks      # list the available tasks
 | `mise run check:generated`                                    | Fail if any generated code is out of date with the spec or was edited (both of the below)                                                 |
 | `mise run check:generated:server`                             | Server only. Also fails if an `api/` folder holds hand-written files                                                                      |
 | `mise run check:generated:client`                             | Client only. Also fails if `client/src/api/` holds files the generator didn't produce                                                     |
-| **Checks**                                                    |                                                                                                                                           |
-| `mise run lint:client`                                        | ESLint for the client, including the rules that force API calls through the generated fetchers                                            |
+| **Checks** (see [docs/checks.md](docs/checks.md))             |                                                                                                                                           |
+| `mise run check`                                              | Everything CI checks except the migration check: server, client and API contract. Run before pushing                                      |
+| `mise run check:server`                                       | Server lint, formatting, generated code, tests and build                                                                                  |
+| `mise run check:client`                                       | Client lint, formatting, generated code, tests and build                                                                                  |
+| `mise run lint`                                               | All linters (the three below)                                                                                                             |
+| `mise run lint:server`                                        | ktlint, plus Kotlin compiler warnings as errors                                                                                           |
+| `mise run lint:client`                                        | ESLint (no warnings allowed), including the rules that force API calls through the generated fetchers                                     |
+| `mise run lint:api`                                           | Redocly lint of `api/openapi.yaml` (rules in `redocly.yaml`)                                                                              |
+| `mise run format`                                             | Fix formatting everywhere (the three below)                                                                                               |
+| `mise run format:server`                                      | ktlint (Spotless) on Kotlin and Gradle scripts                                                                                            |
+| `mise run format:client`                                      | Prettier on the client sources                                                                                                            |
+| `mise run format:api`                                         | Prettier on the API contract, `redocly.yaml`, README, `docs/` and workflows                                                               |
+| `mise run format:check`                                       | Check all formatting without changing files (the three below)                                                                             |
+| `mise run format:check:server`                                | Check Kotlin formatting (shows what `format:server` would change)                                                                         |
+| `mise run format:check:client`                                | Check client formatting                                                                                                                   |
+| `mise run format:check:api`                                   | Check formatting of the API contract, `redocly.yaml`, README, `docs/` and workflows                                                       |
 | `mise run test`                                               | Server and client tests, run in parallel                                                                                                  |
 | `mise run test:server`                                        | Server tests (JUnit, `server/src/test`), including `ApiContractTest`. Needs Docker (Testcontainers)                                       |
 | `mise run test:client`                                        | Client type check, then Vitest tests (`client/src/**/*.test.ts(x)`)                                                                       |
@@ -193,6 +215,22 @@ spec is enforced by the Kotlin and TypeScript compilers, `ApiContractTest`
 
 **To add, change or remove an endpoint, follow [docs/endpoints.md](docs/endpoints.md).**
 
+## Checks and CI
+
+Every pull request to `master` and every push to `master` runs four GitHub Actions
+jobs, in parallel: **Build and Test** (builds, tests, Docker image), **Lint and
+Format**, **Contract** (generated code matches the spec, `ApiContractTest`) and
+**Migration Check** (Flyway migrations on a real PostgreSQL). Before pushing, run:
+
+```sh
+mise run format     # fix formatting
+mise run check      # everything CI checks except the migration check
+```
+
+Linting and formatting cover the server (ktlint, compiler warnings), the client
+(ESLint, Prettier) and the API contract (Redocly, Prettier); generated code is
+excluded. **Details, rules and the CI jobs: [docs/checks.md](docs/checks.md).**
+
 ## Configuration
 
 Each side has its own `.env.example`. Copy it to `.env` (gitignored) and edit:
@@ -224,8 +262,9 @@ later, use `ALTER USER` in psql, or reset with `docker compose down -v`.
 
 - **Schema:** owned by [Flyway](https://documentation.red-gate.com/flyway). Migrations in
   `server/src/main/resources/db/migration` run automatically when the server starts. To change the
-  schema, add a new file (`V2__add_something.sql`, ...). Never edit a migration that has already
-  been applied anywhere.
+  schema, add a new file (`V2__add_something.sql`, ...). Never edit a migration once it's on
+  `master`, and number new ones after `master`'s highest. The Migration Check CI job enforces both
+  (see [docs/checks.md](docs/checks.md#migration-check)).
 - **Entities:** Hibernate doesn't create tables (`ddl-auto: validate`). It only checks at startup
   that the entities in `dnd.server` match the migrated schema, and refuses to start if they don't.
 - **Tests:** `./gradlew :server:test` starts a throwaway Postgres container with
