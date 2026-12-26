@@ -18,17 +18,21 @@ import kotlin.test.assertEquals
     properties = ["app.cors.allowed-origins=https://client.example"],
 )
 class ServerTest {
-
     @LocalServerPort
     private var port: Int = 0
 
     private val http = HttpClient.newHttpClient()
 
-    private fun get(path: String, origin: String? = null): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
-            .apply { origin?.let { header("Origin", it) } }
-            .GET()
-            .build()
+    private fun get(
+        path: String,
+        origin: String? = null,
+    ): HttpResponse<String> {
+        val request =
+            HttpRequest
+                .newBuilder(URI.create("http://localhost:$port$path"))
+                .apply { origin?.let { header("Origin", it) } }
+                .GET()
+                .build()
         return http.send(request, HttpResponse.BodyHandlers.ofString())
     }
 
