@@ -12,6 +12,7 @@
       "devDependencies": {
         "@eslint/js": "10.0.1",
         "@hey-api/openapi-ts": "0.99.0",
+        "@redocly/cli": "2.99.0",
         "@tailwindcss/vite": "4.3.5",
         "@testing-library/dom": "10.4.2",
         "@testing-library/jest-dom": "8.0.0",
@@ -104,6 +105,8 @@
     "@lukeed/ms": ["@lukeed/ms@2.0.2", "", {}, "sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.164.0", "", {}, "sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g=="],
+
+    "@redocly/cli": ["@redocly/cli@2.99.0", "", { "bin": { "openapi": "bin/cli.js", "redocly": "bin/cli.js" } }, "sha512-tnrYHg4coMQR1fecV8WSjEIM2Gn52buHZEZjooAeM0/3OzcLRpv30RwZF08bPT21fcMlVj4XjskfxYLcuPkR8A=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.6.0", "", { "os": "android", "cpu": "arm" }, "sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w=="],
 

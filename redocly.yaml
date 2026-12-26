@@ -1,0 +1,77 @@
+# Lint rules for api/openapi.yaml (`mise run lint:api`). Every rule is an error:
+# Redocly warnings don't fail the run.
+extends:
+  - recommended-strict
+
+rules:
+  # The project is unlicensed.
+  info-license: off
+  info-license-strict: off
+  # Document the status codes an endpoint really returns; don't invent a 4xx
+  # (e.g. GET /health has none).
+  operation-4xx-response: off
+
+  # Descriptions everywhere: operations, parameters, tags, responses (required by
+  # OpenAPI itself), named schemas and every schema property.
+  operation-description: error
+  parameter-description: error
+  tag-description: error
+  rule/named-schema-description:
+    subject:
+      type: Schema
+      property: description
+    where:
+      - subject:
+          type: NamedSchemas
+        assertions:
+          defined: true
+    assertions:
+      defined: true
+    message: Every schema in components/schemas needs a description.
+    severity: error
+  rule/schema-property-description:
+    subject:
+      type: Schema
+      property: description
+    where:
+      - subject:
+          type: SchemaProperties
+        assertions:
+          defined: true
+    assertions:
+      defined: true
+    message: Every schema property needs a description.
+    severity: error
+
+  # Each operation has exactly one tag; the tag decides the server feature package
+  # (Health -> dnd.server.health.api), so it must be one word of letters and digits.
+  operation-singular-tag: error
+  operation-tag-defined: error
+  rule/tag-name-single-word:
+    subject:
+      type: Tag
+      property: name
+    assertions:
+      pattern: /^[A-Za-z][A-Za-z0-9]*$/
+    message: Tag names must be a single word of letters and digits (they become package names).
+    severity: error
+
+  # Every JSON body has a schema.
+  rule/json-media-type-schema:
+    subject:
+      type: MediaType
+      property: schema
+      matchParentKeys: /^application\/json$/
+    assertions:
+      defined: true
+    message: Every application/json request or response needs a schema.
+    severity: error
+
+  # Schema names end in Request or Response, so they never clash with entity names.
+  rule/schema-name-suffix:
+    subject:
+      type: NamedSchemas
+    assertions:
+      pattern: /(Request|Response)$/
+    message: Schema names in components/schemas must end in Request or Response.
+    severity: error

@@ -4,6 +4,9 @@
 [tools]
 java = "temurin-27.0.1.1+4"
 bun = "1.5.0"
+# Used by `mise run lint:server`. Keep in sync with the ktlint version Spotless
+# uses in build.gradle.kts (formatting), so lint and format agree.
+ktlint = "1.8.0"
 
 [tasks."build:client"]
 description = "Install client dependencies and build client/dist"
@@ -114,10 +117,33 @@ run = "rm -rf client/dist"
 description = "Delete server and client build output"
 depends = ["clean:server", "clean:client"]
 
+[tasks."lint:server"]
+description = "Lint the server: ktlint (one line per violation, with the rule) and Kotlin compiler warnings as errors"
+run = """
+# ktlint checks the same files Spotless formats (generated */api/** excluded) and
+# reads its style from .editorconfig. Both checks always run; the task fails if either does.
+status=0
+ktlint --relative \
+  "server/src/**/*.kt" "buildSrc/src/**/*.kt" \
+  "*.gradle.kts" "server/*.gradle.kts" "buildSrc/*.gradle.kts" \
+  "!server/src/main/kotlin/dnd/server/*/api/**" || status=1
+./gradlew --console=plain :server:compileKotlin :server:compileTestKotlin -PwarningsAsErrors || status=1
+exit $status
+"""
+
 [tasks."lint:client"]
-description = "Lint the client, including the rules that force API calls through the generated fetchers"
+description = "Lint the client (ESLint, no warnings allowed), including the rules that force API calls through the generated fetchers"
 dir = "{{config_root}}/client"
 run = ["bun install --frozen-lockfile", "bun run lint"]
+
+[tasks."lint:api"]
+description = "Lint the API contract (api/openapi.yaml) with Redocly; rules in redocly.yaml"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run lint:api"]
+
+[tasks.lint]
+description = "Run all linters: server, client and API contract"
+depends = ["lint:server", "lint:client", "lint:api"]
 
 [tasks."test:server"]
 description = "Run server tests"

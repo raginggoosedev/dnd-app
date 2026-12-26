@@ -10,6 +10,9 @@ kotlin {
     jvmToolchain(27)
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
+        // Warnings fail the build only when asked (-PwarningsAsErrors, used by
+        // `mise run lint:server` and CI), so a stray warning doesn't break dev reloads.
+        allWarningsAsErrors.set(providers.gradleProperty("warningsAsErrors").isPresent)
     }
 }
 
