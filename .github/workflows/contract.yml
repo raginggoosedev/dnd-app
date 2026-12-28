@@ -1,0 +1,68 @@
+# Checks that the server and client adhere to the API contract, api/openapi.yaml:
+#   - the generated server code (interfaces, DTOs) and client code (fetchers, types,
+#     Zod schemas) match the spec and haven't been edited by hand
+#   - ApiContractTest: the server's routes match the spec, and every route is
+#     implemented through a generated interface
+# ApiContractTest also runs in build-test.yml with the other server tests; it runs here
+# on its own so a contract break is reported as one. See docs/endpoints.md.
+
+name: Contract
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+# A newer push to the same branch or pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: API contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs the pinned tools from mise.toml (Java, bun, ktlint) and caches them.
+      - uses: jdx/mise-action@v5
+
+      # Caches Gradle's dependencies and build cache between runs.
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Caches bun's package downloads between runs.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('client/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      # Each check runs even if an earlier one failed, so one run reports all problems.
+      # The drift checks regenerate the code and fail if anything differs from what's
+      # committed. Fix with `mise run generate` and commit the result.
+      - name: Generated server code matches the spec
+        if: ${{ !cancelled() }}
+        run: mise run check:generated:server
+
+      - name: Generated client code matches the spec
+        if: ${{ !cancelled() }}
+        run: mise run check:generated:client
+
+      - name: Server routes match the spec (ApiContractTest)
+        if: ${{ !cancelled() }}
+        run: ./gradlew --console=plain :server:test --tests 'dnd.server.ApiContractTest'
+
+      - name: Upload ApiContractTest report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-contract-test-report
+          path: server/build/reports/tests/test/
+          retention-days: 7

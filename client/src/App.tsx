@@ -2,10 +2,7 @@ import { useEffect, useState } from "react";
 import { getHealth, type HealthResponse } from "./api";
 import { apiErrorMessage, apiUrl } from "./api-client";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "ok"; health: HealthResponse }
-  | { kind: "down"; error: string };
+type State = { kind: "loading" } | { kind: "ok"; health: HealthResponse } | { kind: "down"; error: string };
 
 const POLL_MS = 10_000;
 

@@ -2,6 +2,9 @@
 
 import * as z from 'zod';
 
+/**
+ * The server's status and current time.
+ */
 export const zHealthResponse = z.object({
     status: z.enum(['ok']),
     time: z.iso.datetime({ offset: true })

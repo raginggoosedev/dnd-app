@@ -9,8 +9,7 @@ import tseslint from "typescript-eslint";
  * api/openapi.yaml into src/api (`mise run generate:client`), which are typed
  * and validate responses with Zod. Anything that could bypass them is an error.
  */
-const useGeneratedFetchers =
-  "Call the API through the generated fetchers: import { getHealth, ... } from './api'.";
+const useGeneratedFetchers = "Call the API through the generated fetchers: import { getHealth, ... } from './api'.";
 
 export default defineConfig(
   // Generated code (src/api) and build output aren't linted.

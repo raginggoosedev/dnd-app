@@ -1,0 +1,71 @@
+# Lints and checks formatting across the repo, without changing any files:
+#   - server: ktlint and Kotlin compiler warnings as errors; Spotless formatting check
+#   - client: ESLint (including the rules that force API calls through the generated
+#     fetchers); Prettier formatting check
+#   - API contract: Redocly lint of api/openapi.yaml; Prettier formatting check of the
+#     spec, README, docs and workflows
+# Generated code is excluded from all of these (it's checked by contract.yml).
+# Fix formatting locally with `mise run format`.
+
+name: Lint and Format
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+# A newer push to the same branch or pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint-format:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs the pinned tools from mise.toml (Java, bun, ktlint) and caches them.
+      - uses: jdx/mise-action@v5
+
+      # Caches Gradle's dependencies and build cache (lint:server compiles the server).
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Caches bun's package downloads between runs.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('client/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      # Every check runs even if an earlier one failed, so one run reports all problems.
+      - name: Lint server
+        if: ${{ !cancelled() }}
+        run: mise run lint:server
+
+      - name: Lint client
+        if: ${{ !cancelled() }}
+        run: mise run lint:client
+
+      - name: Lint API contract
+        if: ${{ !cancelled() }}
+        run: mise run lint:api
+
+      - name: Check server formatting
+        if: ${{ !cancelled() }}
+        run: mise run format:check:server
+
+      - name: Check client formatting
+        if: ${{ !cancelled() }}
+        run: mise run format:check:client
+
+      - name: Check API contract and docs formatting
+        if: ${{ !cancelled() }}
+        run: mise run format:check:api
