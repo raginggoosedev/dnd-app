@@ -8,6 +8,16 @@ mise run check      # everything CI checks except the migration check
 mise run format     # fix formatting first, if check reports any
 ```
 
+## Git etiquette
+
+- **Branches and PRs.** For each ticket, branch from `master` and name the branch
+  `<ticket-number>-<short-description>` (e.g. `23-git-etiquette`). Keep the PR focused
+  on that ticket and coordinate with anyone editing the same files.
+- **Conventional Commits.** Use `type: summary` or `type(scope): summary` for commit
+  messages and PR titles, e.g. `docs: explain branch naming` or `fix(client): show API errors`.
+- **Squashing.** Once checks pass, use **Squash and merge** to combine the PR's commits
+  into one on `master`. Check that the final commit title describes the whole change.
+
 ## Local checks (mise)
 
 | Task                    | Runs                                                                                          |
