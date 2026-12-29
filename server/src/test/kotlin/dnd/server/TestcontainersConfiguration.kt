@@ -7,13 +7,25 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
 /**
- * Starts a throwaway PostgreSQL in Docker for tests that load the full app,
- * and points the datasource at it (@ServiceConnection). Flyway migrates it on
- * startup, so these tests also verify the migrations match the entities.
+ * Points tests that load the full app at a throwaway PostgreSQL in Docker
+ * (@ServiceConnection). Flyway migrates it on startup, so these tests also
+ * verify the migrations match the entities.
+ *
+ * One container is shared by every test class: each distinct test
+ * configuration gets its own Spring context, and without sharing each context
+ * would start its own database. Testcontainers removes the container when the
+ * test JVM exits.
  */
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
-    @Bean
+    // destroyMethod = "": a closing Spring context must not stop the shared container.
+    @Bean(destroyMethod = "")
     @ServiceConnection
-    fun postgres(): PostgreSQLContainer = PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"))
+    fun postgres(): PostgreSQLContainer = sharedPostgres
+
+    private companion object {
+        val sharedPostgres: PostgreSQLContainer by lazy {
+            PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine")).apply { start() }
+        }
+    }
 }
