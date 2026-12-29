@@ -50,3 +50,13 @@ components:
           format: date-time
           description: Server time when the response was generated (ISO 8601).
           example: "2026-12-25T12:00:00Z"
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A short-lived access token issued by the authentication system.
+
+# Global auth requirement.
+security:
+  - bearerAuth: []

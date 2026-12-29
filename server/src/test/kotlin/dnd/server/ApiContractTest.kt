@@ -133,4 +133,20 @@ class ApiContractTest(
                 runCatching { iface.getMethod(method.name, *method.parameterTypes) }.isSuccess
             }
     }
+
+    @Test
+    fun `API operations use the protected namespace`() {
+        val violations =
+            contractRoutes.filterNot {
+                it.path.startsWith("/api/") ||
+                    (it.path == "/health" && it.method == "GET")
+            }
+
+        if (violations.isNotEmpty()) {
+            fail(
+                "API operations outside the protected namespace: " +
+                    violations.joinToString(),
+            )
+        }
+    }
 }

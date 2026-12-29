@@ -1,23 +1,20 @@
 # Authentication and authorization
 
-This guide describes how authentication works and how to protect new API endpoints. This is the intended design for Auth \#7; the functionality has not been implemented yet.
+This guide describes how authentication works and how to protect new API endpoints.
 
 ## How authentication works
 
-Authentication identifies the user making a request. Authorization determines whether that user is allowed to perform the requested operation.
+Authentication identifies the user making a request. Authorization determines
+whether that user is allowed to perform the requested operation.
 
-Spring Security handles JWT verification and establishes the authenticated identity before protected controllers are invoked. Feature services are responsible for resource-specific authorization, such as checking campaign membership or ownership.
-
-Two types of tokens are used:
-
-| Token                               | Lifetime                  | Browser storage                 | Server storage            |
-| ----------------------------------- | ------------------------- | ------------------------------- | ------------------------- |
-| Access token (JWT)                  | 5 minutes                 | Memory                          | None                      |
-| Refresh token (random opaque value) | Up to 24 hours from login | Secure, HttpOnly session cookie | Hash and session metadata |
+Spring Security handles JWT verification and establishes the authenticated identity
+before protected controllers are invoked. Feature services are responsible for
+resource-specific authorization, such as checking campaign membership or ownership.
 
 ### Access tokens
 
-Access tokens are signed with HS256 and contain only the following claims:
+Access tokens are stateless JWTs signed with HS256 and contain only the following
+claims:
 
 | Claim | Meaning                       |
 | ----- | ----------------------------- |
@@ -27,38 +24,55 @@ Access tokens are signed with HS256 and contain only the following claims:
 | `iss` | Trusted token issuer          |
 | `aud` | Intended API                  |
 
-The server verifies the signature, expected algorithm, issuer, audience, timestamps and UUID before trusting the token. Tokens must not contain passwords, private account information or resource permissions.
+The server verifies the signature, expected algorithm, issuer, audience, timestamps
+and UUID before trusting the token.
 
-The generated API client sends the access token with protected requests:
+Tokens are signed, not encrypted, and must not contain passwords, private account
+information or resource permissions. Access tokens are not stored in the database.
 
-```
+Authenticated API requests must include an access token:
+
+```http
 Authorization: Bearer <access-token>
 ```
 
-### Refresh tokens
+### Token issuance
 
-Refresh tokens are generated using a cryptographically secure random source. The database retains only their hashes, associated user UUIDs, session identifiers, expiration times and rotation/revocation state. Raw refresh tokens are never persisted on the server.
+`JwtTokenService` issues signed access tokens associated with a user's UUID.
+Tokens must only be issued after the caller has verified the user's credentials
+or an authorized refresh session.
 
-Each successful refresh atomically consumes the old token and issues a new one. Reusing a consumed token revokes its session. Rotation records are retained for replay detection until the session expires, after which they can be removed.
+Spring Security's configured `JwtDecoder` handles token verification.
 
-This keeps ordinary JWT verification stateless while allowing refresh sessions to be revoked.
+## Configuration
 
-## Session lifecycle
+| Variable                | Default      | Description                   |
+| ----------------------- | ------------ | ----------------------------- |
+| `AUTH_JWT_SECRET`       | Required     | Base64-encoded signing secret |
+| `AUTH_JWT_ISSUER`       | `dnd-server` | Trusted token issuer          |
+| `AUTH_JWT_AUDIENCE`     | `dnd-api`    | Intended API                  |
+| `AUTH_ACCESS_TOKEN_TTL` | `5m`         | Access token lifetime         |
 
-| Endpoint                 | Authentication      | Behaviour                                                             |
-| ------------------------ | ------------------- | --------------------------------------------------------------------- |
-| `POST /api/auth/login`   | Account credentials | Verify the password, issue an access token and set the refresh cookie |
-| `POST /api/auth/refresh` | Refresh cookie      | Validate and rotate the refresh token, issue a new access token       |
-| `POST /api/auth/logout`  | Refresh cookie      | Revoke the refresh session and clear the cookie                       |
-| `GET /api/auth/me`       | Access token        | Return the authenticated user's public account details                |
+Access token lifetimes must be between one second and fifteen minutes.
 
-The client refreshes when needed, including when restoring a session after a page reload. Concurrent refreshes must be coordinated across requests and browser tabs to avoid consuming the same refresh token twice. If the session is rejected as invalid or expired, the client clears its authentication state and requires the user to log in again.
+Generate a local development signing secret with:
 
-Logging out revokes the refresh session and clears the client's access token. An already-issued access token is not individually revoked and can remain valid until its short expiration time (subject to the verifier's clock tolerance).
+```sh
+export AUTH_JWT_SECRET="$(openssl rand -base64 32)"
+```
+
+The signing secret must contain at least 32 cryptographically random bytes.
+The server refuses to start with a missing or invalid signing secret.
+
+Supply the signing secret separately from `server/.env`, since that file is
+also provided to PostgreSQL by Docker Compose.
 
 ## Protecting endpoints
 
-**API endpoints are denied by default.** New API routes belong under `/api/` and must have an explicit server-side access policy. The existing `GET /health` endpoint and the client application remain publicly accessible.
+**API endpoints are denied by default.** New API routes belong under `/api/`
+and must have an explicit server-side access policy in `SecurityConfig.kt`.
+The existing `GET /health` endpoint and client application remain publicly
+accessible.
 
 | Access policy  | Server-side requirement                                     |
 | -------------- | ----------------------------------------------------------- |
@@ -68,52 +82,150 @@ Logging out revokes the refresh session and clears the client's access token. An
 | Group-specific | Verify current membership in the relevant group or campaign |
 | Role-specific  | Verify the required role for the relevant resource          |
 
-For example, editing a user profile requires verifying that the authenticated user's UUID matches the profile's owner. Editing a campaign requires checking the user's current role in that campaign.
+### Public endpoints
 
-Never trust a user UUID, role or membership supplied by the client as proof of authorization. Check permissions against authoritative server-side data, and perform mutations only after authorization succeeds. A valid token alone is not sufficient to access another user's resources.
+Declare the operation as public in `api/openapi.yaml` using `security: []`
+and explicitly permit it in the API security configuration:
+
+```kotlin
+.requestMatchers(HttpMethod.GET, "/api/example")
+.permitAll()
+```
+
+### Authenticated endpoints
+
+Bearer authentication is the default API contract requirement. Require
+authentication in the API security configuration:
+
+```kotlin
+.requestMatchers(HttpMethod.GET, "/api/example")
+.authenticated()
+```
+
+Access policies must be registered before the final default-deny rule.
+
+### User-specific endpoints
+
+Inject `CurrentUser` to retrieve the authenticated user's UUID:
+
+```kotlin
+val userId = currentUser.requireId()
+```
+
+To restrict access to the owner of a resource:
+
+```kotlin
+currentUser.requireOwner(resource.ownerId)
+```
+
+The resource's owner must come from authoritative server-side data, not an
+unverified request parameter.
+
+### Group and role-specific endpoints
+
+Feature services are responsible for checking group membership and
+resource-specific roles.
+
+For example, editing a campaign requires checking the authenticated user's
+current role in that campaign against the relevant repository.
+
+Never trust a user UUID, role or membership supplied by the client as proof
+of authorization. Check permissions against authoritative server-side data,
+and perform mutations only after authorization succeeds.
+
+Spring Security method authorization is also enabled for feature-specific
+authorization policies.
 
 ### Adding an endpoint
 
-1. Define the endpoint in `api/openapi.yaml`, following [endpoints.md](endpoints.md). Bearer authentication is the default; use `security: []` only for explicitly public operations. Refresh and logout declare their cookie-based authentication separately.
+1. Define the endpoint in `api/openapi.yaml`, following
+   [endpoints.md](endpoints.md). Bearer authentication is the default;
+   use `security: []` only for explicitly public operations.
 
-2. Run `mise run generate` to update both the server interfaces and client fetchers.
+2. Run `mise run generate` to update both the server interfaces and client
+   fetchers.
 
-3. Register the server-side route policy and implement the generated interface.
+3. Register the server-side route policy in `SecurityConfig.kt` and
+   implement the generated interface.
 
-4. Apply resource-specific authorization in the feature service where required.
+4. Apply resource-specific authorization where required.
 
-5. Test allowed and denied requests, including requests from an authenticated user who does not own or belong to the resource.
+5. Test allowed and denied requests, including requests from authenticated
+   users who lack permission to perform the requested operation.
 
-OpenAPI security declarations describe the contract; they do not enforce authorization by themselves.
+OpenAPI security declarations describe the contract; they do not enforce
+authorization by themselves.
 
-| Status                  | Meaning                                                        |
-| ----------------------- | -------------------------------------------------------------- |
-| `401 Unauthorized`      | Authentication is missing, invalid or expired                  |
-| `403 Forbidden`         | The caller is authenticated but lacks the required permission  |
-| `404 Not Found`         | The resource is absent, or its existence must not be disclosed |
-| `429 Too Many Requests` | An authentication rate limit has been exceeded                 |
+| Status             | Meaning                                                       |
+| ------------------ | ------------------------------------------------------------- |
+| `401 Unauthorized` | Authentication is missing, invalid or expired                 |
+| `403 Forbidden`    | The caller is authenticated but lacks the required permission |
 
-## Security and configuration
+## Security
 
-- **Signing keys:** inject a randomly generated secret of at least 256 bits through protected deployment configuration. Never commit keys, include them in frontend configuration or log them. The server must refuse to start with a missing or invalid key. Replacing the key invalidates access tokens signed with the old key.
+- **Signing keys:** inject the signing secret through protected deployment
+  configuration. Never commit keys, include them in frontend configuration
+  or log them. Replacing the key invalidates access tokens signed with the
+  old key.
+- **Token validation:** verify the signature, signing algorithm and all
+  required claims before trusting the authenticated identity.
+- **Authorization:** deny API access by default and verify resource-specific
+  permissions using authoritative server-side data.
+- **Transport:** use HTTPS in production.
+- **Logging:** do not log credentials, token values or authentication
+  headers.
+- **Storage:** do not store access tokens or signing keys in the database.
+- **Session management:** bearer-authenticated requests are stateless and
+  do not require server-side HTTP sessions.
 
-- **Passwords:** store only salted Argon2id password hashes. Use generic login failure responses, bounded inputs and rate limiting.
+## Session lifecycle
 
-- **Browser storage:** never use `localStorage` or `sessionStorage` for tokens. Keep access tokens in memory and refresh tokens in a host-only, `HttpOnly`, `Secure`, `SameSite=Strict` cookie restricted to the authentication path.
+The authentication infrastructure is provided by issue #7. Signup, login,
+logout and refresh are implemented separately in issue #8, while the
+authenticated user's account endpoint is implemented in issue #17.
 
-- **Transport:** use HTTPS in production. Protect login and cookie-authenticated operations against CSRF. Allow credentials only from explicitly configured trusted origins when the client and API are hosted separately.
+The intended session architecture uses two token types:
 
-- **Logging and caching:** do not log credentials, token values or authentication headers. Authentication responses containing credentials must not be cached.
+| Token                        | Lifetime                  | Browser storage                 | Server storage            |
+| ---------------------------- | ------------------------- | ------------------------------- | ------------------------- |
+| Access token (JWT)           | 5 minutes by default      | Memory                          | None                      |
+| Refresh token (opaque value) | Up to 24 hours from login | Secure, HttpOnly session cookie | Hash and session metadata |
 
-- **Database:** do not store access tokens, plaintext refresh tokens or signing keys. Add refresh-session schema changes using a new Flyway migration.
+Refresh tokens should be generated using a cryptographically secure random
+source. Only token hashes and the metadata necessary for rotation, revocation
+and expiration should be persisted.
+
+Each successful refresh must atomically consume the previous refresh token
+and issue a replacement. Reuse of a consumed token should revoke its session.
+
+Access tokens remain stateless. Revoking a refresh session does not
+individually invalidate previously issued access tokens, which may remain
+valid until their expiration.
+
+When implementing the session lifecycle:
+
+- Store only salted Argon2id password hashes.
+- Keep access tokens in memory rather than `localStorage` or `sessionStorage`.
+- Store refresh tokens in host-only, `HttpOnly`, `Secure`, `SameSite=Strict`
+  cookies restricted to the authentication path.
+- Protect login and cookie-authenticated operations against CSRF before
+  enabling them.
+- Coordinate concurrent refresh operations to avoid consuming the same
+  refresh token twice.
+- Introduce refresh-session schema changes through a new Flyway migration.
+
+CORS and header security policies are addressed separately in issue #20.
+Rate limiting is addressed in issue #21.
 
 ## Checks
 
-Test token validation, endpoint access policies, refresh rotation and reuse, session expiration, logout, cookie/CSRF protections and client renewal failures. Include negative cases for unauthorized resource access.
+Test JWT issuance and validation, authenticated identity extraction,
+ownership verification and endpoint access policies. Include negative cases
+for invalid tokens, expired tokens and unauthorized resource access.
 
 Run the existing project checks before pushing (see [checks.md](checks.md)):
 
-```
+```sh
 mise run format:api
 mise run check
 ```
