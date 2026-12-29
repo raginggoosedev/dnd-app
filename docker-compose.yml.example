@@ -46,6 +46,7 @@ services:
       # Reach the db container over the compose network (overrides server/.env).
       DB_HOST: db
       DB_PORT: "5432"
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET before starting Compose}
     depends_on:
       db:
         condition: service_healthy

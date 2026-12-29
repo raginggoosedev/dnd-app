@@ -101,6 +101,11 @@ jobs:
           POSTGRES_USER: dnd
           POSTGRES_PASSWORD: dnd
         run: |
+          export AUTH_JWT_SECRET="$(openssl rand -base64 32)"
+          timeout 120 java -jar server/build/libs/server.jar \
+            --spring.main.web-application-type=none \
+            --spring.flyway.enabled=false
+        run: |
           timeout 120 java -jar server/build/libs/server.jar \
             --spring.main.web-application-type=none \
             --spring.flyway.enabled=false
