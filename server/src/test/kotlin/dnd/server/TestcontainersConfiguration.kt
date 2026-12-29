@@ -18,7 +18,6 @@ import org.testcontainers.utility.DockerImageName
  */
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
-
     // destroyMethod = "": a closing Spring context must not stop the shared container.
     @Bean(destroyMethod = "")
     @ServiceConnection

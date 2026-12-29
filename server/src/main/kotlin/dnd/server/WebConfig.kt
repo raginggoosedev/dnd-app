@@ -22,9 +22,9 @@ import org.springframework.web.servlet.resource.PathResourceResolver
 class WebConfig(
     @param:Value("\${app.cors.allowed-origins:}") private val allowedOrigins: List<String>,
 ) : WebMvcConfigurer {
-
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
-        registry.addResourceHandler("/**")
+        registry
+            .addResourceHandler("/**")
             .addResourceLocations("classpath:/static/")
             .resourceChain(true)
             .addResolver(SpaFallbackResolver())
@@ -34,14 +34,18 @@ class WebConfig(
     override fun addCorsMappings(registry: CorsRegistry) {
         val origins = allowedOrigins.map { it.trim() }.filter { it.isNotEmpty() }
         if (origins.isEmpty()) return
-        registry.addMapping("/**")
+        registry
+            .addMapping("/**")
             .allowedOrigins(*origins.toTypedArray())
             .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
     }
 }
 
 private class SpaFallbackResolver : PathResourceResolver() {
-    override fun getResource(resourcePath: String, location: Resource): Resource? {
+    override fun getResource(
+        resourcePath: String,
+        location: Resource,
+    ): Resource? {
         super.getResource(resourcePath, location)?.let { return it }
         if (resourcePath.substringAfterLast('/').contains('.')) return null
         return super.getResource("index.html", location)

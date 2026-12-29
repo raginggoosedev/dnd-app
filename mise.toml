@@ -4,6 +4,9 @@
 [tools]
 java = "temurin-27.0.1.1+4"
 bun = "1.5.0"
+# Used by `mise run lint:server`. Keep in sync with the ktlint version Spotless
+# uses in build.gradle.kts (formatting), so lint and format agree.
+ktlint = "1.8.0"
 
 [tasks."build:client"]
 description = "Install client dependencies and build client/dist"
@@ -26,14 +29,18 @@ depends = ["generate:server", "generate:client"]
 [tasks."check:generated:server"]
 description = "Fail if generated server API code is stale or edited, or api/ folders hold hand-written files"
 run = """
+# POSIX sh (CI runners use dash): snapshots go to temp files, compared with cmp.
 set -eu
+before=$(mktemp)
+after=$(mktemp)
+trap 'rm -f "$before" "$after"' EXIT
 snapshot() { find server/src/main/kotlin -path '*/api/*' -type f -exec cksum {} + | sort -k3; }
-before=$(snapshot)
+snapshot > "$before"
 ./gradlew --console=plain :server:checkServerApiFolders :server:generateServerApi
-after=$(snapshot)
-if [ "$before" != "$after" ]; then
+snapshot > "$after"
+if ! cmp -s "$before" "$after"; then
   echo "Generated server API code was out of date with api/openapi.yaml (now regenerated):" >&2
-  diff <(echo "$before") <(echo "$after") | grep '^[<>]' | awk '{print "  " $4}' | sort -u >&2
+  diff "$before" "$after" | sed -n 's/^[<>] //p' | awk '{print "  " $3}' | sort -u >&2
   echo "Run 'mise run generate:server' and commit the result." >&2
   exit 1
 fi
@@ -43,15 +50,19 @@ echo "Generated server API code is up to date."
 [tasks."check:generated:client"]
 description = "Fail if the generated API client (client/src/api) is stale, edited, or holds hand-written files"
 run = """
-set -eu
+# POSIX sh (CI runners use dash): snapshots go to temp files, compared with cmp.
 # src/api is wiped and rewritten on every run, so edited or added files show up as changes.
+set -eu
+before=$(mktemp)
+after=$(mktemp)
+trap 'rm -f "$before" "$after"' EXIT
 snapshot() { if [ -d client/src/api ]; then find client/src/api -type f -exec cksum {} + | sort -k3; fi; }
-before=$(snapshot)
+snapshot > "$before"
 (cd client && bun install --frozen-lockfile > /dev/null && bun run --silent generate > /dev/null)
-after=$(snapshot)
-if [ "$before" != "$after" ]; then
+snapshot > "$after"
+if ! cmp -s "$before" "$after"; then
   echo "Generated API client was out of date with api/openapi.yaml (now regenerated):" >&2
-  diff <(echo "$before") <(echo "$after") | grep '^[<>]' | awk '{print "  " $4}' | sort -u >&2
+  diff "$before" "$after" | sed -n 's/^[<>] //p' | awk '{print "  " $3}' | sort -u >&2
   echo "Run 'mise run generate:client' and commit the result." >&2
   exit 1
 fi
@@ -114,10 +125,123 @@ run = "rm -rf client/dist"
 description = "Delete server and client build output"
 depends = ["clean:server", "clean:client"]
 
+[tasks."lint:server"]
+description = "Lint the server: ktlint (one line per violation, with the rule) and Kotlin compiler warnings as errors"
+run = """
+# ktlint checks the same files Spotless formats (generated */api/** excluded) and
+# reads its style from .editorconfig. Both checks always run; the task fails if either does.
+status=0
+ktlint --relative \
+  "server/src/**/*.kt" "buildSrc/src/**/*.kt" \
+  "*.gradle.kts" "server/*.gradle.kts" "buildSrc/*.gradle.kts" \
+  "!server/src/main/kotlin/dnd/server/*/api/**" || status=1
+./gradlew --console=plain :server:compileKotlin :server:compileTestKotlin -PwarningsAsErrors || status=1
+exit $status
+"""
+
 [tasks."lint:client"]
-description = "Lint the client, including the rules that force API calls through the generated fetchers"
+description = "Lint the client (ESLint, no warnings allowed), including the rules that force API calls through the generated fetchers"
 dir = "{{config_root}}/client"
 run = ["bun install --frozen-lockfile", "bun run lint"]
+
+[tasks."lint:api"]
+description = "Lint the API contract (api/openapi.yaml) with Redocly; rules in redocly.yaml"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run lint:api"]
+
+[tasks.lint]
+description = "Run all linters: server, client and API contract"
+depends = ["lint:server", "lint:client", "lint:api"]
+
+# Formatting. format* rewrites files; format:check* only reports (used by CI).
+# Kotlin: ktlint via Spotless (build.gradle.kts). Everything else: Prettier
+# (.prettierrc.json, .prettierignore). Generated code is never formatted.
+
+[tasks."format:server"]
+description = "Format Kotlin and Gradle scripts with ktlint (Spotless)"
+run = "./gradlew --console=plain spotlessApply"
+
+[tasks."format:client"]
+description = "Format the client sources with Prettier"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format"]
+
+[tasks."format:api"]
+description = "Format the API contract, redocly.yaml, README, docs and workflows with Prettier"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format:api"]
+
+[tasks.format]
+description = "Format everything: server, client, API contract and docs"
+depends = ["format:server", "format:client", "format:api"]
+
+[tasks."format:check:server"]
+description = "Check Kotlin formatting without changing files (shows what format:server would change)"
+run = "./gradlew --console=plain spotlessCheck"
+
+[tasks."format:check:client"]
+description = "Check client formatting without changing files"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format:check"]
+
+[tasks."format:check:api"]
+description = "Check formatting of the API contract, redocly.yaml, README, docs and workflows without changing files"
+dir = "{{config_root}}/client"
+run = ["bun install --frozen-lockfile", "bun run format:check:api"]
+
+[tasks."format:check"]
+description = "Check all formatting without changing files"
+depends = ["format:check:server", "format:check:client", "format:check:api"]
+
+# Everything CI checks (except the migration check, which needs database services),
+# run locally before pushing. Each check task runs its parts one after another, keeps
+# going after a failure, and lists every failure at the end. Nothing is reformatted,
+# but the generated-code checks do regenerate stale code in place.
+
+[tasks."check:server"]
+description = "Run every server check: lint, formatting, generated code, tests and build"
+run = """
+failed=""
+for task in lint:server format:check:server check:generated:server test:server build:server; do
+  echo "==> mise run $task"
+  mise run "$task" || failed="$failed $task"
+done
+if [ -n "$failed" ]; then
+  echo "Server checks failed:$failed" >&2
+  exit 1
+fi
+echo "All server checks passed."
+"""
+
+[tasks."check:client"]
+description = "Run every client check: lint, formatting, generated code, tests and build"
+run = """
+failed=""
+for task in lint:client format:check:client check:generated:client test:client build:client; do
+  echo "==> mise run $task"
+  mise run "$task" || failed="$failed $task"
+done
+if [ -n "$failed" ]; then
+  echo "Client checks failed:$failed" >&2
+  exit 1
+fi
+echo "All client checks passed."
+"""
+
+[tasks.check]
+description = "Run every check: server, client, and the API contract's lint and formatting"
+run = """
+failed=""
+for task in check:server check:client lint:api format:check:api; do
+  echo "==> mise run $task"
+  mise run "$task" || failed="$failed $task"
+done
+if [ -n "$failed" ]; then
+  echo "Checks failed:$failed" >&2
+  exit 1
+fi
+echo "All checks passed."
+"""
 
 [tasks."test:server"]
 description = "Run server tests"

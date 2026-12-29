@@ -24,18 +24,19 @@ import org.springframework.web.servlet.resource.LiteWebJarsResourceResolver
 @Configuration
 @ConditionalOnBooleanProperty("app.debug")
 class DocsConfig : WebMvcConfigurer {
-
     override fun addViewControllers(registry: ViewControllerRegistry) {
         registry.addRedirectViewController("/docs", "/docs/")
         registry.addViewController("/docs/").setViewName("forward:/docs/index.html")
     }
 
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
-        registry.addResourceHandler("/docs/**")
+        registry
+            .addResourceHandler("/docs/**")
             .addResourceLocations("classpath:/docs/")
         // Spring Boot's default /webjars mapping is off (spring.web.resources.add-mappings:
         // false), so map it here. The resolver lets the page omit the version number.
-        registry.addResourceHandler("/webjars/**")
+        registry
+            .addResourceHandler("/webjars/**")
             .addResourceLocations("classpath:/META-INF/resources/webjars/")
             .resourceChain(true)
             .addResolver(LiteWebJarsResourceResolver())

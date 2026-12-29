@@ -36,6 +36,7 @@ paths:
 components:
   schemas:
     HealthResponse:
+      description: The server's status and current time.
       type: object
       additionalProperties: false
       required: [status, time]

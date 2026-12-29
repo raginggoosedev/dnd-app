@@ -42,7 +42,6 @@ private const val COMMON_FEATURE = "common"
  */
 @UntrackedTask(because = "Writes into the source tree; runs on demand via `mise run generate:server`")
 abstract class GenerateServerApi : DefaultTask() {
-
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val spec: RegularFileProperty
@@ -81,16 +80,27 @@ abstract class GenerateServerApi : DefaultTask() {
         if (removed.isNotEmpty()) logger.lifecycle("removed: {}", removed.joinToString { it.relativeTo(root).path })
     }
 
-    private fun generateFeature(specFile: File, base: String, feature: String, plan: FeaturePlan): List<File> {
+    private fun generateFeature(
+        specFile: File,
+        base: String,
+        feature: String,
+        plan: FeaturePlan,
+    ): List<File> {
         val pkg = "$base.$feature.api"
-        val out = workDir.get().dir(feature).asFile.apply { deleteRecursively() }
-        val configurator = CodegenConfigurator()
-            .setGeneratorName("kotlin-spring")
-            .setInputSpec(specFile.absolutePath)
-            .setOutputDir(out.absolutePath)
-            .setApiPackage(pkg)
-            .setModelPackage(pkg)
-            .setValidateSpec(true)
+        val out =
+            workDir
+                .get()
+                .dir(feature)
+                .asFile
+                .apply { deleteRecursively() }
+        val configurator =
+            CodegenConfigurator()
+                .setGeneratorName("kotlin-spring")
+                .setInputSpec(specFile.absolutePath)
+                .setOutputDir(out.absolutePath)
+                .setApiPackage(pkg)
+                .setModelPackage(pkg)
+                .setValidateSpec(true)
         generatorOptions.get().forEach { (k, v) -> configurator.addAdditionalProperty(k, v) }
 
         // Only this feature's interface and DTOs. Leaving `supportingFiles` unset
@@ -128,12 +138,21 @@ abstract class GenerateServerApi : DefaultTask() {
     }
 
     /** Deletes generated files that weren't produced this run, then empty `api` folders. */
-    private fun deleteStale(root: File, base: String, written: Set<File>): List<File> {
+    private fun deleteStale(
+        root: File,
+        base: String,
+        written: Set<File>,
+    ): List<File> {
         val removed = mutableListOf<File>()
         for (apiDir in apiDirs(root, base)) {
-            apiDir.listFiles { f -> f.isFile }.orEmpty()
+            apiDir
+                .listFiles { f -> f.isFile }
+                .orEmpty()
                 .filter { it !in written && it.isGenerated() }
-                .forEach { it.delete(); removed += it }
+                .forEach {
+                    it.delete()
+                    removed += it
+                }
             if (apiDir.listFiles().isNullOrEmpty()) {
                 apiDir.delete()
                 apiDir.parentFile.takeIf { it.listFiles().isNullOrEmpty() }?.delete()
@@ -146,7 +165,6 @@ abstract class GenerateServerApi : DefaultTask() {
 /** Fails if any `api` folder contains a file without [GENERATED_HEADER] (i.e. hand-written). */
 @UntrackedTask(because = "Checks the source tree")
 abstract class CheckServerApiFolders : DefaultTask() {
-
     @get:Internal
     abstract val sourceRoot: DirectoryProperty
 
@@ -156,8 +174,9 @@ abstract class CheckServerApiFolders : DefaultTask() {
     @TaskAction
     fun check() {
         val root = sourceRoot.get().asFile
-        val handWritten = apiDirs(root, basePackage.get())
-            .flatMap { dir -> dir.listFiles { f -> f.isFile }.orEmpty().filterNot { it.isGenerated() } }
+        val handWritten =
+            apiDirs(root, basePackage.get())
+                .flatMap { dir -> dir.listFiles { f -> f.isFile }.orEmpty().filterNot { it.isGenerated() } }
         if (handWritten.isNotEmpty()) {
             throw GradleException(
                 "These files in api/ folders aren't generated. api/ folders are reserved for code " +
@@ -169,8 +188,13 @@ abstract class CheckServerApiFolders : DefaultTask() {
 }
 
 /** Every `<base>/<feature>/api` directory under [root]. */
-private fun apiDirs(root: File, base: String): List<File> =
-    File(root, base.replace('.', '/')).listFiles { f -> f.isDirectory }.orEmpty()
+private fun apiDirs(
+    root: File,
+    base: String,
+): List<File> =
+    File(root, base.replace('.', '/'))
+        .listFiles { f -> f.isDirectory }
+        .orEmpty()
         .map { File(it, "api") }
         .filter { it.isDirectory }
         .sortedBy { it.path }
@@ -207,8 +231,9 @@ private class FeaturePlan(
 
             for ((path, item) in api.paths.orEmpty()) {
                 for ((method, op) in item.readOperationsMap()) {
-                    val tag = op.tags?.singleOrNull()
-                        ?: throw GradleException("$method $path must have exactly one tag (it decides the feature package)")
+                    val tag =
+                        op.tags?.singleOrNull()
+                            ?: throw GradleException("$method $path must have exactly one tag (it decides the feature package)")
                     val feature = tag.lowercase()
                     if (!featureName.matches(feature) || feature == COMMON_FEATURE) {
                         throw GradleException("Tag '$tag' ($method $path) must be one word of letters/digits and not '$COMMON_FEATURE'")
@@ -225,14 +250,20 @@ private class FeaturePlan(
         }
 
         /** Schema names referenced directly by an operation (parameters, request body, responses). */
-        private fun directRefs(api: OpenAPI, item: PathItem, op: Operation): Set<String> {
+        private fun directRefs(
+            api: OpenAPI,
+            item: PathItem,
+            op: Operation,
+        ): Set<String> {
             val c = api.components
             val refs = mutableSetOf<String>()
+
             fun content(content: Content?) = content?.values?.forEach { schemaRefs(it.schema, refs) }
 
             (item.parameters.orEmpty() + op.parameters.orEmpty()).forEach { p ->
                 val param = p.`$ref`?.let { c?.parameters?.get(it.refName()) } ?: p
-                schemaRefs(param.schema, refs); content(param.content)
+                schemaRefs(param.schema, refs)
+                content(param.content)
             }
             op.requestBody?.let { b -> content((b.`$ref`?.let { c?.requestBodies?.get(it.refName()) } ?: b).content) }
             op.responses?.values?.forEach { r ->
@@ -244,7 +275,10 @@ private class FeaturePlan(
         }
 
         /** [start] plus every schema they reference, transitively. */
-        private fun closure(start: Set<String>, schemas: Map<String, Schema<*>>): Set<String> {
+        private fun closure(
+            start: Set<String>,
+            schemas: Map<String, Schema<*>>,
+        ): Set<String> {
             val seen = mutableSetOf<String>()
             val queue = ArrayDeque(start)
             while (queue.isNotEmpty()) {
@@ -257,9 +291,15 @@ private class FeaturePlan(
             return seen
         }
 
-        private fun schemaRefs(schema: Schema<*>?, out: MutableSet<String>) {
+        private fun schemaRefs(
+            schema: Schema<*>?,
+            out: MutableSet<String>,
+        ) {
             if (schema == null) return
-            schema.`$ref`?.let { out += it.refName(); return }
+            schema.`$ref`?.let {
+                out += it.refName()
+                return
+            }
             schema.properties?.values?.forEach { schemaRefs(it, out) }
             schemaRefs(schema.items, out)
             listOf(schema.allOf, schema.anyOf, schema.oneOf).forEach { list -> list?.forEach { schemaRefs(it, out) } }

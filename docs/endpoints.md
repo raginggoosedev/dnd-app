@@ -72,14 +72,14 @@ endpoint, its parameters, request and response schemas, and status codes.
 
 ## Spec conventions
 
-| Convention | Why |
-|---|---|
-| Every operation has **exactly one tag**, a single word (`Health`, `Users`, `Campaigns`) | The tag decides the server feature package: `Users` → `dnd.server.users.api`, interface `UsersApi`. Server generation fails without exactly one valid tag |
-| Every operation has a **unique `operationId`** in camelCase (`getUser`, `createCampaign`) | It becomes the interface method on the server and the fetcher name on the client |
-| **Document every status code** the endpoint can return, and give every JSON response a schema | The contract is only as complete as what's written down |
-| Name schemas with a **`Request`/`Response` suffix** (`CreateUserRequest`, `UserResponse`) | Keeps them distinct from entity names (`User`). A schema called `User` would generate a class with the same name as the entity |
-| Mark public endpoints with **`security: []`** | Records explicitly that they need no authentication |
-| Put schemas in **`components/schemas`** and reference them with `$ref` | Generates named, reusable types and DTOs |
+| Convention                                                                                    | Why                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every operation has **exactly one tag**, a single word (`Health`, `Users`, `Campaigns`)       | The tag decides the server feature package: `Users` → `dnd.server.users.api`, interface `UsersApi`. Server generation fails without exactly one valid tag |
+| Every operation has a **unique `operationId`** in camelCase (`getUser`, `createCampaign`)     | It becomes the interface method on the server and the fetcher name on the client                                                                          |
+| **Document every status code** the endpoint can return, and give every JSON response a schema | The contract is only as complete as what's written down                                                                                                   |
+| Name schemas with a **`Request`/`Response` suffix** (`CreateUserRequest`, `UserResponse`)     | Keeps them distinct from entity names (`User`). A schema called `User` would generate a class with the same name as the entity                            |
+| Mark public endpoints with **`security: []`**                                                 | Records explicitly that they need no authentication                                                                                                       |
+| Put schemas in **`components/schemas`** and reference them with `$ref`                        | Generates named, reusable types and DTOs                                                                                                                  |
 
 Schemas used by one feature's operations are generated into that feature's
 `api/` folder. Schemas used by several features go to `common/api/`.
@@ -190,9 +190,10 @@ throw. Turn them into a message with `apiErrorMessage(error)`.
 
   ```ts
   const user = { id: "…", username: "alice", createdAt: "2026-01-01T00:00:00Z" } satisfies UserResponse;
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-    new Response(JSON.stringify(user), { headers: { "Content-Type": "application/json" } }),
-  ));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(user), { headers: { "Content-Type": "application/json" } })),
+  );
   ```
 
 ### 6. Check and commit
@@ -238,16 +239,16 @@ keep using the previous client until they're refreshed.
 
 ## What enforces this
 
-| Check | Command | Catches |
-|---|---|---|
-| Kotlin compiler | `mise run test:server`, `build` | Controllers that don't match their generated interface: missing methods, wrong parameter or return types |
-| `ApiContractTest`: routes match the contract | `mise run test:server` | Spec endpoints with no implementation, and implemented endpoints that aren't in the spec |
-| `ApiContractTest`: routes come from generated interfaces | `mise run test:server` | Controllers declaring their own routes instead of implementing the generated interface |
-| Server drift check | `mise run check:generated:server` | Spec changed without regenerating, edited generated files, hand-written files in `api/` folders |
-| Client drift check | `mise run check:generated:client` | Spec changed without regenerating, edited generated files, stray files in `client/src/api/` |
-| ESLint | `mise run lint:client` | Raw `fetch`/`XMLHttpRequest`/`axios`, deep imports from `./api`, `any`, `@ts-*` comments |
-| TypeScript (`tsc`) | `mise run test:client` | Calls and fixtures that don't match the generated types |
-| Zod, at runtime | (in every fetcher) | Responses from the real server that don't match the contract. The page shows "Response doesn't match the API contract" |
+| Check                                                    | Command                           | Catches                                                                                                                |
+| -------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Kotlin compiler                                          | `mise run test:server`, `build`   | Controllers that don't match their generated interface: missing methods, wrong parameter or return types               |
+| `ApiContractTest`: routes match the contract             | `mise run test:server`            | Spec endpoints with no implementation, and implemented endpoints that aren't in the spec                               |
+| `ApiContractTest`: routes come from generated interfaces | `mise run test:server`            | Controllers declaring their own routes instead of implementing the generated interface                                 |
+| Server drift check                                       | `mise run check:generated:server` | Spec changed without regenerating, edited generated files, hand-written files in `api/` folders                        |
+| Client drift check                                       | `mise run check:generated:client` | Spec changed without regenerating, edited generated files, stray files in `client/src/api/`                            |
+| ESLint                                                   | `mise run lint:client`            | Raw `fetch`/`XMLHttpRequest`/`axios`, deep imports from `./api`, `any`, `@ts-*` comments                               |
+| TypeScript (`tsc`)                                       | `mise run test:client`            | Calls and fixtures that don't match the generated types                                                                |
+| Zod, at runtime                                          | (in every fetcher)                | Responses from the real server that don't match the contract. The page shows "Response doesn't match the API contract" |
 
 Run them all before opening a PR:
 

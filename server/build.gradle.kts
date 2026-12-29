@@ -10,6 +10,9 @@ kotlin {
     jvmToolchain(27)
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
+        // Warnings fail the build only when asked (-PwarningsAsErrors, used by
+        // `mise run lint:server` and CI), so a stray warning doesn't break dev reloads.
+        allWarningsAsErrors.set(providers.gradleProperty("warningsAsErrors").isPresent)
     }
 }
 
@@ -94,15 +97,15 @@ tasks.register<GenerateServerApi>("generateServerApi") {
     workDir.set(layout.buildDirectory.dir("openapi"))
     generatorOptions.set(
         mapOf(
-            "useSpringBoot4" to "true",         // Jakarta EE + Jackson 3
-            "interfaceOnly" to "true",          // interfaces only, no controller stubs
-            "skipDefaultInterface" to "true",   // no default method bodies: implementers must override
-            "useTags" to "true",                // one interface per tag (Health -> HealthApi)
-            "useResponseEntity" to "false",     // return DTOs directly, e.g. getHealth(): HealthResponse
-            "useBeanValidation" to "true",      // jakarta.validation annotations from spec constraints
-            "documentationProvider" to "none",  // no springdoc annotations
-            "annotationLibrary" to "none",      // no swagger annotations
-            "exceptionHandler" to "false",      // no generated global exception handler
+            "useSpringBoot4" to "true", // Jakarta EE + Jackson 3
+            "interfaceOnly" to "true", // interfaces only, no controller stubs
+            "skipDefaultInterface" to "true", // no default method bodies: implementers must override
+            "useTags" to "true", // one interface per tag (Health -> HealthApi)
+            "useResponseEntity" to "false", // return DTOs directly, e.g. getHealth(): HealthResponse
+            "useBeanValidation" to "true", // jakarta.validation annotations from spec constraints
+            "documentationProvider" to "none", // no springdoc annotations
+            "annotationLibrary" to "none", // no swagger annotations
+            "exceptionHandler" to "false", // no generated global exception handler
             "enumPropertyNaming" to "UPPERCASE", // enum constants like OK, not ok
             // Serialize/deserialize optional fields exactly as the spec says (omit, not null).
             "generateJsonIncludeAnnotations" to "true",

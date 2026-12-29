@@ -17,7 +17,7 @@ import jakarta.validation.constraints.Size
 import jakarta.validation.Valid
 
 /**
- * 
+ * The server's status and current time.
  * @param status Always `ok` when the server can respond.
  * @param time Server time when the response was generated (ISO 8601).
  */

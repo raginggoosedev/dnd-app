@@ -19,7 +19,6 @@ import kotlin.test.assertTrue
 
 /** Real HTTP requests against the running server; doesn't follow redirects. */
 abstract class HttpTest {
-
     @LocalServerPort
     private var port: Int = 0
 
@@ -42,12 +41,17 @@ class DocsEnabledTest(
     @param:Autowired @param:Qualifier("requestMappingHandlerMapping")
     private val handlerMapping: RequestMappingHandlerMapping,
 ) : HttpTest() {
-
     @Test
     fun `docs redirects to docs with a trailing slash`() {
         val res = get("/docs")
         assertEquals(302, res.statusCode())
-        assertTrue(res.headers().firstValue("Location").orElse("").endsWith("/docs/"))
+        assertTrue(
+            res
+                .headers()
+                .firstValue("Location")
+                .orElse("")
+                .endsWith("/docs/"),
+        )
     }
 
     @Test
@@ -89,7 +93,6 @@ class DocsEnabledTest(
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = ["app.debug=false"])
 class DocsDisabledTest : HttpTest() {
-
     @Test
     fun `the spec isn't served`() {
         assertEquals(404, get("/docs/openapi.yaml").statusCode())
