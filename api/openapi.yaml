@@ -15,6 +15,8 @@ servers:
 tags:
   - name: Health
     description: Server status
+  - name: Campaigns
+    description: Campaigns run by a user
 
 paths:
   /health:
@@ -33,6 +35,80 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
 
+  /api/v1/campaigns:
+    post:
+      tags: [Campaigns]
+      operationId: createCampaign
+      summary: Create a campaign
+      description: Creates a campaign owned by the user the access token belongs to.
+      requestBody:
+        required: true
+        description: The new campaign.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCampaignRequest"
+      responses:
+        "201":
+          description: The campaign was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignResponse"
+        "400":
+          description: The request body is missing or invalid.
+        "401":
+          description: The access token is missing, invalid or expired.
+
+  /api/v1/campaigns/{id}:
+    get:
+      tags: [Campaigns]
+      operationId: getCampaignById
+      summary: Get campaign by ID
+      description: Returns 200 if a campaign with the specified ID exists, returns 404 otherwise.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The campaign's ID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The campaign.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignResponse"
+        "404":
+          description: No campaign with the specified ID exists.
+    delete:
+      tags: [Campaigns]
+      operationId: deleteCampaignById
+      summary: Delete a campaign
+      description: Deletes the campaign with the specified ID. Only the campaign's owner can delete it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The campaign's ID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The campaign was deleted.
+        "400":
+          description: The ID is not a valid UUID.
+        "401":
+          description: The access token is missing, invalid or expired.
+        "403":
+          description: The authenticated user doesn't own the campaign.
+        "404":
+          description: No campaign with the specified ID exists.
+
 components:
   schemas:
     HealthResponse:
@@ -50,6 +126,43 @@ components:
           format: date-time
           description: Server time when the response was generated (ISO 8601).
           example: "2026-12-25T12:00:00Z"
+    CreateCampaignRequest:
+      description: A campaign to create.
+      type: object
+      required: [name, description]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The campaign's name.
+        description:
+          type: string
+          description: The campaign's description. May be empty.
+    CampaignResponse:
+      description: A campaign.
+      type: object
+      required: [id, name, description, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The campaign's ID.
+        name:
+          type: string
+          maxLength: 100
+          description: The campaign's name.
+        description:
+          type: string
+          description: The campaign's description.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the campaign was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the campaign was last changed.
   securitySchemes:
     bearerAuth:
       type: http
