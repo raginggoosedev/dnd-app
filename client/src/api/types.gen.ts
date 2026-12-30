@@ -33,7 +33,7 @@ export type CreateCampaignRequest = {
 };
 
 /**
- * A game/campaign.
+ * A campaign.
  */
 export type CampaignResponse = {
     /**
@@ -103,6 +103,46 @@ export type CreateCampaignResponses = {
 };
 
 export type CreateCampaignResponse = CreateCampaignResponses[keyof CreateCampaignResponses];
+
+export type DeleteCampaignByIdData = {
+    body?: never;
+    path: {
+        /**
+         * The campaign's ID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{id}';
+};
+
+export type DeleteCampaignByIdErrors = {
+    /**
+     * The ID is not a valid UUID.
+     */
+    400: unknown;
+    /**
+     * The access token is missing, invalid or expired.
+     */
+    401: unknown;
+    /**
+     * The authenticated user doesn't own the campaign.
+     */
+    403: unknown;
+    /**
+     * No campaign with the specified ID exists.
+     */
+    404: unknown;
+};
+
+export type DeleteCampaignByIdResponses = {
+    /**
+     * The campaign was deleted.
+     */
+    204: void;
+};
+
+export type DeleteCampaignByIdResponse = DeleteCampaignByIdResponses[keyof DeleteCampaignByIdResponses];
 
 export type GetCampaignByIdData = {
     body?: never;

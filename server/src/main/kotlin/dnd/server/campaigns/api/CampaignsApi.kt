@@ -45,6 +45,16 @@ interface CampaignsApi {
         @Valid @RequestBody createCampaignRequest: CreateCampaignRequest
     ): CampaignResponse
 
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequestMapping(
+        method = [RequestMethod.DELETE],
+        // "/api/v1/campaigns/{id}"
+        value = [PATH_DELETE_CAMPAIGN_BY_ID]
+    )
+    fun deleteCampaignById(
+        @PathVariable("id") id: java.util.UUID
+    ): Unit
+
     @ResponseStatus(HttpStatus.OK)
     @RequestMapping(
         method = [RequestMethod.GET],
@@ -59,6 +69,7 @@ interface CampaignsApi {
     companion object {
         //for your own safety never directly reuse these path definitions in tests
         const val PATH_CREATE_CAMPAIGN: String = "/api/v1/campaigns"
+        const val PATH_DELETE_CAMPAIGN_BY_ID: String = "/api/v1/campaigns/{id}"
         const val PATH_GET_CAMPAIGN_BY_ID: String = "/api/v1/campaigns/{id}"
     }
 }

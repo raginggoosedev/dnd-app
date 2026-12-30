@@ -15,7 +15,7 @@ import jakarta.validation.constraints.Size
 import jakarta.validation.Valid
 
 /**
- * A game/campaign.
+ * A campaign.
  * @param id The campaign's ID.
  * @param name The campaign's name.
  * @param description The campaign's description.

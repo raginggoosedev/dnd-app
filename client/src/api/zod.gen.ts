@@ -19,7 +19,7 @@ export const zCreateCampaignRequest = z.object({
 });
 
 /**
- * A game/campaign.
+ * A campaign.
  */
 export const zCampaignResponse = z.object({
     id: z.uuid(),
@@ -43,6 +43,15 @@ export const zCreateCampaignBody = zCreateCampaignRequest;
  * The campaign was created.
  */
 export const zCreateCampaignResponse = zCampaignResponse;
+
+export const zDeleteCampaignByIdPath = z.object({
+    id: z.uuid()
+});
+
+/**
+ * The campaign was deleted.
+ */
+export const zDeleteCampaignByIdResponse = z.void();
 
 export const zGetCampaignByIdPath = z.object({
     id: z.uuid()

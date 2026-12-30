@@ -16,7 +16,7 @@ tags:
   - name: Health
     description: Server status
   - name: Campaigns
-    description: Games/campaigns run by a user
+    description: Campaigns run by a user
 
 paths:
   /health:
@@ -84,6 +84,30 @@ paths:
                 $ref: "#/components/schemas/CampaignResponse"
         "404":
           description: No campaign with the specified ID exists.
+    delete:
+      tags: [Campaigns]
+      operationId: deleteCampaignById
+      summary: Delete a campaign
+      description: Deletes the campaign with the specified ID. Only the campaign's owner can delete it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The campaign's ID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The campaign was deleted.
+        "400":
+          description: The ID is not a valid UUID.
+        "401":
+          description: The access token is missing, invalid or expired.
+        "403":
+          description: The authenticated user doesn't own the campaign.
+        "404":
+          description: No campaign with the specified ID exists.
 
 components:
   schemas:
@@ -116,7 +140,7 @@ components:
           type: string
           description: The campaign's description. May be empty.
     CampaignResponse:
-      description: A game/campaign.
+      description: A campaign.
       type: object
       required: [id, name, description, createdAt, updatedAt]
       properties:

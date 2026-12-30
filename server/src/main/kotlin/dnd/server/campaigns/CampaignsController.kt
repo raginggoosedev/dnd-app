@@ -31,6 +31,18 @@ class CampaignsController(
         return campaigns.save(campaign).toResponse()
     }
 
+    override fun deleteCampaignById(id: UUID) {
+        val owner = users.findByIdOrNull(currentUser.requireId()) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unknown user")
+
+        val campaign = campaigns.findByIdOrNull(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No campaign with ID $id")
+
+        if (owner != campaign.owner) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "The authenticated user doesn't own the campaign")
+        }
+
+        campaigns.deleteById(id)
+    }
+
     override fun getCampaignById(id: UUID): CampaignResponse =
         campaigns.findByIdOrNull(id)?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "No campaign with ID $id")

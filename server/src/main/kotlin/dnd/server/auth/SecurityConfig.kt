@@ -37,6 +37,8 @@ class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/campaigns")
                     .authenticated()
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/campaigns/{id}")
+                    .authenticated()
                     .anyRequest()
                     .denyAll()
             }.oauth2ResourceServer {

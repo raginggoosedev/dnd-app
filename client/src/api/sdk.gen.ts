@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCampaignData, CreateCampaignErrors, CreateCampaignResponses, GetCampaignByIdData, GetCampaignByIdErrors, GetCampaignByIdResponses, GetHealthData, GetHealthResponses } from './types.gen';
-import { zCreateCampaignBody, zCreateCampaignResponse, zGetCampaignByIdPath, zGetCampaignByIdResponse, zGetHealthResponse } from './zod.gen';
+import type { CreateCampaignData, CreateCampaignErrors, CreateCampaignResponses, DeleteCampaignByIdData, DeleteCampaignByIdErrors, DeleteCampaignByIdResponses, GetCampaignByIdData, GetCampaignByIdErrors, GetCampaignByIdResponses, GetHealthData, GetHealthResponses } from './types.gen';
+import { zCreateCampaignBody, zCreateCampaignResponse, zDeleteCampaignByIdPath, zDeleteCampaignByIdResponse, zGetCampaignByIdPath, zGetCampaignByIdResponse, zGetHealthResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -56,6 +56,23 @@ export const createCampaign = <ThrowOnError extends boolean = false>(options: Op
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Delete a campaign
+ *
+ * Deletes the campaign with the specified ID. Only the campaign's owner can delete it.
+ */
+export const deleteCampaignById = <ThrowOnError extends boolean = false>(options: Options<DeleteCampaignByIdData, ThrowOnError>): RequestResult<DeleteCampaignByIdResponses, DeleteCampaignByIdErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCampaignByIdResponses, DeleteCampaignByIdErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteCampaignByIdPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteCampaignByIdResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/campaigns/{id}',
+    ...options
 });
 
 /**
