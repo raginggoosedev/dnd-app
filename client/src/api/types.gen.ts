@@ -19,6 +19,20 @@ export type HealthResponse = {
 };
 
 /**
+ * A campaign to create.
+ */
+export type CreateCampaignRequest = {
+    /**
+     * The campaign's name.
+     */
+    name: string;
+    /**
+     * The campaign's description. May be empty.
+     */
+    description: string;
+};
+
+/**
  * A game/campaign.
  */
 export type CampaignResponse = {
@@ -59,6 +73,36 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type CreateCampaignData = {
+    /**
+     * The new campaign.
+     */
+    body: CreateCampaignRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/campaigns';
+};
+
+export type CreateCampaignErrors = {
+    /**
+     * The request body is missing or invalid.
+     */
+    400: unknown;
+    /**
+     * The access token is missing, invalid or expired.
+     */
+    401: unknown;
+};
+
+export type CreateCampaignResponses = {
+    /**
+     * The campaign was created.
+     */
+    201: CampaignResponse;
+};
+
+export type CreateCampaignResponse = CreateCampaignResponses[keyof CreateCampaignResponses];
 
 export type GetCampaignByIdData = {
     body?: never;

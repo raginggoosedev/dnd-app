@@ -7,6 +7,7 @@
 package dnd.server.campaigns.api
 
 import dnd.server.campaigns.api.CampaignResponse
+import dnd.server.campaigns.api.CreateCampaignRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 
@@ -32,6 +33,18 @@ import kotlin.collections.Map
 @Validated
 interface CampaignsApi {
 
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequestMapping(
+        method = [RequestMethod.POST],
+        // "/api/v1/campaigns"
+        value = [PATH_CREATE_CAMPAIGN],
+        produces = ["application/json"],
+        consumes = ["application/json"]
+    )
+    fun createCampaign(
+        @Valid @RequestBody createCampaignRequest: CreateCampaignRequest
+    ): CampaignResponse
+
     @ResponseStatus(HttpStatus.OK)
     @RequestMapping(
         method = [RequestMethod.GET],
@@ -45,6 +58,7 @@ interface CampaignsApi {
 
     companion object {
         //for your own safety never directly reuse these path definitions in tests
+        const val PATH_CREATE_CAMPAIGN: String = "/api/v1/campaigns"
         const val PATH_GET_CAMPAIGN_BY_ID: String = "/api/v1/campaigns/{id}"
     }
 }

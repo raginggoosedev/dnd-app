@@ -11,6 +11,14 @@ export const zHealthResponse = z.object({
 });
 
 /**
+ * A campaign to create.
+ */
+export const zCreateCampaignRequest = z.object({
+    name: z.string().min(1).max(100),
+    description: z.string()
+});
+
+/**
  * A game/campaign.
  */
 export const zCampaignResponse = z.object({
@@ -25,6 +33,16 @@ export const zCampaignResponse = z.object({
  * The server is running.
  */
 export const zGetHealthResponse = zHealthResponse;
+
+/**
+ * The new campaign.
+ */
+export const zCreateCampaignBody = zCreateCampaignRequest;
+
+/**
+ * The campaign was created.
+ */
+export const zCreateCampaignResponse = zCampaignResponse;
 
 export const zGetCampaignByIdPath = z.object({
     id: z.uuid()

@@ -35,6 +35,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
 
+  /api/v1/campaigns:
+    post:
+      tags: [Campaigns]
+      operationId: createCampaign
+      summary: Create a campaign
+      description: Creates a campaign owned by the user the access token belongs to.
+      requestBody:
+        required: true
+        description: The new campaign.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCampaignRequest"
+      responses:
+        "201":
+          description: The campaign was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignResponse"
+        "400":
+          description: The request body is missing or invalid.
+        "401":
+          description: The access token is missing, invalid or expired.
+
   /api/v1/campaigns/{id}:
     get:
       tags: [Campaigns]
@@ -77,6 +102,19 @@ components:
           format: date-time
           description: Server time when the response was generated (ISO 8601).
           example: "2026-12-25T12:00:00Z"
+    CreateCampaignRequest:
+      description: A campaign to create.
+      type: object
+      required: [name, description]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The campaign's name.
+        description:
+          type: string
+          description: The campaign's description. May be empty.
     CampaignResponse:
       description: A game/campaign.
       type: object
