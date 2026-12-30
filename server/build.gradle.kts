@@ -27,6 +27,8 @@ allOpen {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.webjars:swagger-ui:5.36.0") // Swagger UI for /docs (DEBUG=true only)
+    implementation("org.webjars:webjars-locator-lite") // version-less /webjars/... paths
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -72,6 +74,11 @@ val clientDist = rootProject.layout.projectDirectory.dir("client/dist")
 tasks.processResources {
     from(clientDist) {
         into("static")
+    }
+    // The API contract, for Swagger UI at /docs (served only when DEBUG=true; see
+    // dnd.server.docs.DocsConfig). Not under static/, so it isn't public otherwise.
+    from(rootProject.layout.projectDirectory.file("api/openapi.yaml")) {
+        into("docs")
     }
 }
 
