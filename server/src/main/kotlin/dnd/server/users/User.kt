@@ -21,13 +21,10 @@ import java.util.UUID
 class User(
     @Column(nullable = false, length = 50)
     var username: String,
-
     @Column(nullable = false, length = 254)
     var email: String,
-
     @Column(name = "password_hash", nullable = false)
     var passwordHash: String,
-
     /** Null until the user first logs in. */
     @Column(name = "last_login_at")
     var lastLoginAt: Instant? = null,
@@ -42,8 +39,7 @@ class User(
     var createdAt: Instant = Instant.now()
         protected set
 
-    override fun equals(other: Any?): Boolean =
-        this === other || (other is User && id != null && id == other.id)
+    override fun equals(other: Any?): Boolean = this === other || (other is User && id != null && id == other.id)
 
     override fun hashCode(): Int = User::class.hashCode()
 

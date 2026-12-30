@@ -10,6 +10,9 @@ kotlin {
     jvmToolchain(27)
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
+        // Warnings fail the build only when asked (-PwarningsAsErrors, used by
+        // `mise run lint:server` and CI), so a stray warning doesn't break dev reloads.
+        allWarningsAsErrors.set(providers.gradleProperty("warningsAsErrors").isPresent)
     }
 }
 
@@ -24,10 +27,13 @@ allOpen {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.webjars:swagger-ui:5.36.0") // Swagger UI for /docs (DEBUG=true only)
+    implementation("org.webjars:webjars-locator-lite") // version-less /webjars/... paths
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
@@ -69,6 +75,11 @@ tasks.processResources {
     from(clientDist) {
         into("static")
     }
+    // The API contract, for Swagger UI at /docs (served only when DEBUG=true; see
+    // dnd.server.docs.DocsConfig). Not under static/, so it isn't public otherwise.
+    from(rootProject.layout.projectDirectory.file("api/openapi.yaml")) {
+        into("docs")
+    }
 }
 
 // ---------- API contract code generation ----------
@@ -87,15 +98,15 @@ tasks.register<GenerateServerApi>("generateServerApi") {
     workDir.set(layout.buildDirectory.dir("openapi"))
     generatorOptions.set(
         mapOf(
-            "useSpringBoot4" to "true",         // Jakarta EE + Jackson 3
-            "interfaceOnly" to "true",          // interfaces only, no controller stubs
-            "skipDefaultInterface" to "true",   // no default method bodies: implementers must override
-            "useTags" to "true",                // one interface per tag (Health -> HealthApi)
-            "useResponseEntity" to "false",     // return DTOs directly, e.g. getHealth(): HealthResponse
-            "useBeanValidation" to "true",      // jakarta.validation annotations from spec constraints
-            "documentationProvider" to "none",  // no springdoc annotations
-            "annotationLibrary" to "none",      // no swagger annotations
-            "exceptionHandler" to "false",      // no generated global exception handler
+            "useSpringBoot4" to "true", // Jakarta EE + Jackson 3
+            "interfaceOnly" to "true", // interfaces only, no controller stubs
+            "skipDefaultInterface" to "true", // no default method bodies: implementers must override
+            "useTags" to "true", // one interface per tag (Health -> HealthApi)
+            "useResponseEntity" to "false", // return DTOs directly, e.g. getHealth(): HealthResponse
+            "useBeanValidation" to "true", // jakarta.validation annotations from spec constraints
+            "documentationProvider" to "none", // no springdoc annotations
+            "annotationLibrary" to "none", // no swagger annotations
+            "exceptionHandler" to "false", // no generated global exception handler
             "enumPropertyNaming" to "UPPERCASE", // enum constants like OK, not ok
             // Serialize/deserialize optional fields exactly as the spec says (omit, not null).
             "generateJsonIncludeAnnotations" to "true",

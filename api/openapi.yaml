@@ -63,6 +63,7 @@ paths:
 components:
   schemas:
     HealthResponse:
+      description: The server's status and current time.
       type: object
       additionalProperties: false
       required: [status, time]
@@ -100,3 +101,13 @@ components:
           type: string
           format: date-time
           description: When the campaign was last changed.
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A short-lived access token issued by the authentication system.
+
+# Global auth requirement.
+security:
+  - bearerAuth: []

@@ -7,7 +7,5 @@ import java.time.OffsetDateTime
 
 @RestController
 class HealthController : HealthApi {
-
-    override fun getHealth(): HealthResponse =
-        HealthResponse(status = HealthResponse.Status.OK, time = OffsetDateTime.now())
+    override fun getHealth(): HealthResponse = HealthResponse(status = HealthResponse.Status.OK, time = OffsetDateTime.now())
 }

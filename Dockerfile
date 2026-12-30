@@ -28,6 +28,8 @@ COPY server/build.gradle.kts server/
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon -q :server:dependencies > /dev/null
 COPY server server
+# The API contract is packaged into the jar for Swagger UI at /docs.
+COPY api api
 COPY --from=client-build /app/client/dist client/dist
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon :server:bootJar

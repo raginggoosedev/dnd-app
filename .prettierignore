@@ -1,0 +1,13 @@
+# Prettier formats the client sources (`mise run format:client`) and the API
+# contract and docs (`mise run format:api`). Patterns are relative to the repo root.
+
+# Generated from api/openapi.yaml: checked by `mise run check:generated`, never formatted.
+client/src/api/
+
+# Dependencies and build output.
+node_modules/
+client/dist/
+**/build/
+
+# Lockfiles.
+client/bun.lock

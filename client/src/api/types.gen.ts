@@ -4,6 +4,9 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+/**
+ * The server's status and current time.
+ */
 export type HealthResponse = {
     /**
      * Always `ok` when the server can respond.

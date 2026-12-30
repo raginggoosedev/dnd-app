@@ -1,0 +1,80 @@
+# Builds the server, client and production Docker image, and runs the server and
+# client test suites. The server suite includes ApiContractTest (also run on its
+# own by contract.yml) and starts PostgreSQL with Testcontainers, which works on
+# GitHub's Ubuntu runners. Tools (Java, bun, ktlint) come from mise.toml.
+
+name: Build and Test
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+# A newer push to the same branch or pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs the pinned tools from mise.toml (and caches them between runs).
+      - uses: jdx/mise-action@v5
+
+      # Caches Gradle's dependencies and build cache between runs.
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Caches bun's package downloads between runs.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('client/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      # The client first, so the server jar is built with it inside (as in production).
+      - name: Build
+        id: build
+        run: mise run build
+
+      # The test steps run even if an earlier one failed, so one run reports
+      # every failure. They're skipped only if the build itself failed.
+      - name: Server tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: mise run test:server
+
+      - name: Client tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: mise run test:client
+
+      - name: Upload server test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-test-reports
+          path: server/build/reports/tests/test/
+          retention-days: 7
+
+      # The production image, built but not pushed: catches Dockerfile breakage.
+      - uses: docker/setup-buildx-action@v4
+        if: ${{ !cancelled() }}
+
+      - name: Docker image
+        if: ${{ !cancelled() }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: runtime
+          push: false
+          tags: dnd-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
