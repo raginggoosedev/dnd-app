@@ -1,4 +1,4 @@
-package dnd.server.auth
+package dnd.server.auth.refresh
 
 import dnd.server.TestcontainersConfiguration
 import dnd.server.auth.jwt.JwtProperties
@@ -15,11 +15,8 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
-import java.util.Base64
-import java.util.UUID
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -30,6 +27,7 @@ import kotlin.test.assertNotNull
 class RefreshAccessTokenTest(
     @param:Autowired private val users: UserRepository,
     @param:Autowired private val refreshTokens: RefreshTokenRepository,
+    @param:Autowired private val refreshTokenService: RefreshTokenService,
     @param:Autowired private val jwtDecoder: JwtDecoder,
     @param:Autowired private val jwtProperties: JwtProperties,
 ) {
@@ -48,29 +46,14 @@ class RefreshAccessTokenTest(
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    private fun newUser(): User {
-        // Usernames and emails are unique, and the database outlives a single test.
-        val name = "refresh-user-${UUID.randomUUID().toString().take(8)}"
-        return users.save(
+    /**
+     * Saves a user named [name]. Usernames and emails are unique and the database is
+     * shared by every test in a run, so each test passes a name no other test uses.
+     */
+    private fun newUser(name: String): User =
+        users.save(
             User(username = name, email = "$name@example.test", passwordHash = "not-a-real-hash", lastLoginAt = Instant.now()),
         )
-    }
-
-    /** A random opaque refresh token, as login would hand out. */
-    private fun newRawToken(): String {
-        val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-    }
-
-    /** Stores a refresh token for [user] expiring at [expiresAt], and returns the raw token. */
-    private fun storedToken(
-        user: User,
-        expiresAt: Instant,
-    ): String {
-        val raw = newRawToken()
-        refreshTokens.save(RefreshToken(user = user, tokenHash = RefreshToken.hash(raw), expiresAt = expiresAt))
-        return raw
-    }
 
     @Test
     fun `rejects a missing or empty refresh cookie`() {
@@ -80,8 +63,8 @@ class RefreshAccessTokenTest(
 
     @Test
     fun `mints an access token for a valid refresh token`() {
-        val user = newUser()
-        val raw = storedToken(user, expiresAt = Instant.now().plus(Duration.ofDays(7)))
+        val user = newUser("refresh-valid-token-user")
+        val raw = refreshTokenService.issue(user.id!!)
 
         val res = refresh("refresh_token=$raw")
 
@@ -103,14 +86,19 @@ class RefreshAccessTokenTest(
 
     @Test
     fun `rejects a refresh token that doesn't exist`() {
-        val res = refresh("refresh_token=${newRawToken()}")
+        // Never stored by any test.
+        val res = refresh("refresh_token=unknown-refresh-token")
 
         assertEquals(401, res.statusCode())
     }
 
     @Test
     fun `rejects an expired refresh token`() {
-        val raw = storedToken(newUser(), expiresAt = Instant.now().minus(Duration.ofMinutes(1)))
+        // issue() always sets a future expiry, so store an already-expired token directly.
+        val raw = "expired-refresh-token"
+        val expiresAt = Instant.now().minus(Duration.ofMinutes(1))
+        val user = newUser("refresh-expired-token-user")
+        refreshTokens.save(RefreshToken(user = user, tokenHash = refreshTokenService.hash(raw), expiresAt = expiresAt))
 
         val res = refresh("refresh_token=$raw")
 

@@ -1,4 +1,4 @@
-package dnd.server.auth
+package dnd.server.auth.refresh
 
 import dnd.server.users.User
 import jakarta.persistence.Column
@@ -11,9 +11,7 @@ import jakarta.persistence.Index
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
-import java.security.MessageDigest
 import java.time.Instant
-import java.util.HexFormat
 import java.util.UUID
 
 /**
@@ -51,12 +49,4 @@ class RefreshToken(
 
     // Leaves out tokenHash, like User leaves out passwordHash.
     override fun toString(): String = "RefreshToken(id=$id, expiresAt=$expiresAt)"
-
-    companion object {
-        // Static method to get the SHA-256 hash for any raw string
-        fun hash(rawToken: String): String {
-            val digest = MessageDigest.getInstance("SHA-256").digest(rawToken.toByteArray())
-            return HexFormat.of().formatHex(digest)
-        }
-    }
 }
