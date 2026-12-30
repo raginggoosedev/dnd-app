@@ -135,16 +135,18 @@ class ApiContractTest(
     }
 
     @Test
-    fun `API operations use the protected namespace`() {
+    fun `API operations use the versioned protected namespace`() {
+        val versionedPath = Regex("""^/api/v[1-9][0-9]*/.+$""")
+
         val violations =
             contractRoutes.filterNot {
-                it.path.startsWith("/api/") ||
+                versionedPath.matches(it.path) ||
                     (it.path == "/health" && it.method == "GET")
             }
 
         if (violations.isNotEmpty()) {
             fail(
-                "API operations outside the protected namespace: " +
+                "API operations outside the versioned protected namespace: " +
                     violations.joinToString(),
             )
         }

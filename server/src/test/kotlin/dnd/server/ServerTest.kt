@@ -48,7 +48,7 @@ class ServerTest {
     private lateinit var tokens: JwtTokenService
 
     @Test
-    fun `health returns ok as json`() {
+    fun `public health returns ok as json without token`() {
         val res = get("/health")
         assertEquals(200, res.statusCode())
         assertContains(res.headers().firstValue("Content-Type").orElse(""), "application/json")
@@ -56,12 +56,27 @@ class ServerTest {
     }
 
     @Test
-    fun `root and client routes serve index html`() {
+    fun `root and client routes serve index html without token`() {
         for (path in listOf("/", "/campaigns", "/campaigns/42/notes")) {
             val res = get(path)
             assertEquals(200, res.statusCode(), path)
             assertContains(res.body(), "test bundle", message = path)
         }
+    }
+
+    @Test
+    fun `public root ignores invalid bearer token`() {
+        val res = get("/", token = "invalid-token")
+
+        assertEquals(200, res.statusCode())
+        assertContains(res.body(), "test bundle")
+    }
+
+    @Test
+    fun `undeclared API endpoint rejects invalid token`() {
+        val res = get("/api/v1/undeclared", token = "invalid-token")
+
+        assertEquals(401, res.statusCode())
     }
 
     @Test
@@ -99,5 +114,6 @@ class ServerTest {
         val res = get("/api/undeclared", token = token)
 
         assertEquals(403, res.statusCode())
+        assertFalse(res.headers().firstValue("Set-Cookie").isPresent)
     }
 }

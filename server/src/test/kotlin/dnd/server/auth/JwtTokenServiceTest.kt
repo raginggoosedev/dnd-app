@@ -123,7 +123,12 @@ class JwtTokenServiceTest {
     @Test
     fun `missing issuance time is rejected`() {
         assertFailsWith<JwtException> {
-            decoder.decode(signToken(issued = null))
+            decoder.decode(
+                signToken(
+                    issued = null,
+                    expires = now.plusSeconds(1),
+                ),
+            )
         }
     }
 

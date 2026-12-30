@@ -44,10 +44,19 @@ class CurrentUserTest {
 
     @Test
     fun `different user is denied access`() {
-        authenticate(UUID.randomUUID())
+        val userId =
+            UUID.fromString(
+                "00000000-0000-4000-8000-000000000001",
+            )
+        val ownerId =
+            UUID.fromString(
+                "00000000-0000-4000-8000-000000000002",
+            )
+
+        authenticate(userId)
 
         assertFailsWith<AccessDeniedException> {
-            currentUser.requireOwner(UUID.randomUUID())
+            currentUser.requireOwner(ownerId)
         }
     }
 
