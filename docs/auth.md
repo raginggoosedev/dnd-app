@@ -69,10 +69,13 @@ also provided to PostgreSQL by Docker Compose.
 
 ## Protecting endpoints
 
-**API endpoints are denied by default.** New API routes belong under `/api/`
-and must have an explicit server-side access policy in `SecurityConfig.kt`.
-The existing `GET /health` endpoint and client application remain publicly
-accessible.
+**API endpoints are denied by default.** New application API routes belong
+under `/api/v1/` and must have an explicit server-side access policy in
+`SecurityConfig.kt`.
+
+Spring Security protects the entire `/api/**` namespace, including future
+API versions. The existing `GET /health` endpoint and client application
+remain publicly accessible.
 
 | Access policy  | Server-side requirement                                     |
 | -------------- | ----------------------------------------------------------- |
@@ -92,13 +95,18 @@ and explicitly permit it in the API security configuration:
 .permitAll()
 ```
 
+The signup and login endpoints introduced in issue #8 will also be public,
+since users must be able to access them before obtaining an access token.
+They must still enforce their applicable security protections, including
+credential verification and CSRF protection.
+
 ### Authenticated endpoints
 
 Bearer authentication is the default API contract requirement. Require
 authentication in the API security configuration:
 
 ```kotlin
-.requestMatchers(HttpMethod.GET, "/api/example")
+.requestMatchers(HttpMethod.GET, "/api/v1/example")
 .authenticated()
 ```
 
@@ -135,6 +143,9 @@ and perform mutations only after authorization succeeds.
 
 Spring Security method authorization is also enabled for feature-specific
 authorization policies.
+
+Role-based authorization is supported as a future extension where required.
+No application-wide role hierarchy is currently implemented.
 
 ### Adding an endpoint
 

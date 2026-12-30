@@ -70,6 +70,13 @@ regenerate.
 Schemas used by one feature's operations are generated into that feature's
 `api/` folder. Schemas used by several features go to `common/api/`.
 
+New application API endpoints must use `/api/v1/`. Future breaking API
+revisions may introduce `/api/v2/` or subsequent versions.
+
+The existing `/health` infrastructure endpoint is exempt from versioning.
+
+See [auth.md](auth.md) for authentication and authorization requirements.
+
 ## Adding an endpoint
 
 Example: `GET /users/{id}`, returning a user.
