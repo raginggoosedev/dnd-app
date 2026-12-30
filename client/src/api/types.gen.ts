@@ -40,6 +40,20 @@ export type CurrentUserResponse = {
     createdAt: string;
 };
 
+/**
+ * A newly-issued access token.
+ */
+export type RefreshTokenResponse = {
+    /**
+     * A short-lived JWT access token, for the Authorization header.
+     */
+    accessToken: string;
+    /**
+     * Seconds until the access token expires.
+     */
+    expiresIn: number;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -78,3 +92,26 @@ export type GetCurrentUserResponses = {
 };
 
 export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type RefreshAccessTokenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/refresh';
+};
+
+export type RefreshAccessTokenErrors = {
+    /**
+     * The refresh token is missing, invalid or expired.
+     */
+    401: unknown;
+};
+
+export type RefreshAccessTokenResponses = {
+    /**
+     * A new access token.
+     */
+    200: RefreshTokenResponse;
+};
+
+export type RefreshAccessTokenResponse = RefreshAccessTokenResponses[keyof RefreshAccessTokenResponses];

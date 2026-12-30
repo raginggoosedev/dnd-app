@@ -35,6 +35,8 @@ class SecurityConfig {
                 it
                     .requestMatchers(HttpMethod.GET, "/api/v1/me")
                     .authenticated()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh")
+                    .permitAll()
                     .anyRequest()
                     .denyAll()
             }.oauth2ResourceServer {
