@@ -1,12 +1,16 @@
 package dnd.server.campaigns
 
 import dnd.server.TestcontainersConfiguration
+import dnd.server.auth.JwtTokenService
+import dnd.server.users.User
+import dnd.server.users.UserRepository
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 import java.net.http.HttpClient
@@ -18,11 +22,14 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** GET /api/v1/campaigns/{id}, with real HTTP requests against the running server. */
+/** The campaign endpoints, with real HTTP requests against the running server. */
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CampaignsControllerTest(
     @param:Autowired private val campaigns: CampaignRepository,
+    @param:Autowired private val users: UserRepository,
+    @param:Autowired private val tokens: JwtTokenService,
+    @param:Autowired private val jdbc: JdbcTemplate,
 ) {
     @LocalServerPort
     private var port: Int = 0
@@ -34,6 +41,32 @@ class CampaignsControllerTest(
             HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET().build(),
             HttpResponse.BodyHandlers.ofString(),
         )
+
+    private fun postCampaign(
+        name: String,
+        description: String,
+        token: String? = null,
+    ): HttpResponse<String> {
+        val body = JsonMapper().writeValueAsString(mapOf("name" to name, "description" to description))
+        val request =
+            HttpRequest
+                .newBuilder(URI.create("http://localhost:$port/api/v1/campaigns"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+        if (token != null) request.header("Authorization", "Bearer $token")
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    }
+
+    /** Saves an ordinary user (no special roles) and returns it with an access token for it. */
+    private fun userWithToken(): Pair<User, String> {
+        // Usernames and emails are unique, and the database outlives a single test.
+        val name = "campaign-creator-${UUID.randomUUID().toString().take(8)}"
+        val user =
+            users.save(
+                User(username = name, email = "$name@example.test", passwordHash = "not-a-real-hash", lastLoginAt = Instant.now()),
+            )
+        return user to tokens.issue(user.id!!).tokenValue
+    }
 
     @Test
     fun `returns the campaign with all its fields`() {
@@ -73,6 +106,45 @@ class CampaignsControllerTest(
 
         assertEquals(200, res.statusCode())
         assertEquals(false, res.headers().firstValue("WWW-Authenticate").isPresent, "no bearer challenge expected")
+    }
+
+    @Test
+    fun `any user with a valid token can create a campaign`() {
+        val (_, token) = userWithToken()
+
+        val res = postCampaign("Tomb of Annihilation", "A death curse in Chult.", token)
+
+        assertEquals(201, res.statusCode())
+        assertContains(res.headers().firstValue("Content-Type").orElse(""), "application/json")
+        val body = JsonMapper().readTree(res.body())
+        assertEquals(setOf("id", "name", "description", "createdAt", "updatedAt"), body.propertyNames().toSet())
+        assertEquals("Tomb of Annihilation", body["name"].asString())
+        assertEquals("A death curse in Chult.", body["description"].asString())
+    }
+
+    @Test
+    fun `creating a campaign requires a valid token`() {
+        val before = campaigns.count()
+
+        assertEquals(401, postCampaign("No token", "", token = null).statusCode())
+        assertEquals(401, postCampaign("Bad token", "", token = "not-a-jwt").statusCode())
+
+        assertEquals(before, campaigns.count(), "no campaign should have been created")
+    }
+
+    @Test
+    fun `a created campaign is stored in the database, owned by the caller`() {
+        val (user, token) = userWithToken()
+
+        val res = postCampaign("Storm King's Thunder", "Giants are on the move.", token)
+
+        assertEquals(201, res.statusCode())
+        val id = UUID.fromString(JsonMapper().readTree(res.body())["id"].asString())
+        // Read the row directly, so this checks what was written, not what the server returned.
+        val row = jdbc.queryForMap("select name, description, owner_id from campaigns where id = ?", id)
+        assertEquals("Storm King's Thunder", row["name"])
+        assertEquals("Giants are on the move.", row["description"])
+        assertEquals(user.id, row["owner_id"])
     }
 
     @Test
