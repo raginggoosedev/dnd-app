@@ -32,7 +32,11 @@ class SecurityConfig {
             .securityMatcher("/api", "/api/**")
             .authorizeHttpRequests {
                 // New API endpoints must declare an explicit access policy.
-                it.anyRequest().denyAll()
+                it
+                    .requestMatchers(HttpMethod.GET, "/api/v1/campaigns/{id}")
+                    .permitAll()
+                    .anyRequest()
+                    .denyAll()
             }.oauth2ResourceServer {
                 it.jwt(Customizer.withDefaults())
             }.sessionManagement {

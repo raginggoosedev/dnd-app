@@ -28,10 +28,8 @@ class Campaign(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
     var owner: User?,
-
     @Column(nullable = false, length = 100)
     var name: String,
-
     @Column(nullable = false, columnDefinition = "text")
     var description: String,
 ) {
@@ -55,8 +53,7 @@ class Campaign(
         updatedAt = Instant.now()
     }
 
-    override fun equals(other: Any?): Boolean =
-        this === other || (other is Campaign && id != null && id == other.id)
+    override fun equals(other: Any?): Boolean = this === other || (other is Campaign && id != null && id == other.id)
 
     override fun hashCode(): Int = Campaign::class.hashCode()
 

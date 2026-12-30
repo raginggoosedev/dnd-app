@@ -65,6 +65,17 @@ class CampaignsControllerTest(
     }
 
     @Test
+    fun `doesn't require an access token`() {
+        val id = campaigns.save(Campaign(owner = null, name = "Lost Mine of Phandelver", description = "A starter adventure.")).id!!
+
+        // get() sends no Authorization header.
+        val res = get("/api/v1/campaigns/$id")
+
+        assertEquals(200, res.statusCode())
+        assertEquals(false, res.headers().firstValue("WWW-Authenticate").isPresent, "no bearer challenge expected")
+    }
+
+    @Test
     fun `returns 400 for a malformed ID`() {
         val res = get("/api/v1/campaigns/not-a-uuid")
 
