@@ -1,4 +1,4 @@
-package dnd.server.auth
+package dnd.server.auth.jwt
 
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException

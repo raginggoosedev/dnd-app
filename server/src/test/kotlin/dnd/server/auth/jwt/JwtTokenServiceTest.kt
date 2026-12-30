@@ -1,4 +1,4 @@
-package dnd.server.auth
+package dnd.server.auth.jwt
 
 import org.junit.jupiter.api.Test
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm

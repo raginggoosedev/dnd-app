@@ -1,6 +1,6 @@
 package dnd.server.users
 
-import dnd.server.auth.CurrentUser
+import dnd.server.auth.jwt.CurrentUser
 import dnd.server.users.api.CurrentUserResponse
 import dnd.server.users.api.UsersApi
 import org.springframework.data.repository.findByIdOrNull
