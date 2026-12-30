@@ -1,4 +1,4 @@
-package dnd.server.auth
+package dnd.server.auth.jwt
 
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test

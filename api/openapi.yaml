@@ -17,6 +17,8 @@ tags:
     description: Server status
   - name: Users
     description: User accounts
+  - name: Auth
+    description: Authentication and session tokens
 
 paths:
   /health:
@@ -51,6 +53,35 @@ paths:
                 $ref: "#/components/schemas/CurrentUserResponse"
         "401":
           description: The access token is missing, invalid or expired.
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshAccessToken
+      summary: Refresh the access token
+      description: >
+        Exchanges the refresh token cookie for a new access token. The refresh token
+        itself is unchanged and stays valid until it expires.
+      # Public: callers use this when their access token has expired, so the
+      # refresh token cookie is the only credential.
+      security: []
+      parameters:
+        - name: refresh_token
+          in: cookie
+          # Optional so a missing cookie gets the documented 401, not a 400.
+          required: false
+          description: The refresh token, set as an HttpOnly cookie at login.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A new access token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshTokenResponse"
+        "401":
+          description: The refresh token is missing, invalid or expired.
 
 components:
   schemas:
@@ -88,6 +119,19 @@ components:
           type: string
           format: date-time
           description: When the account was created.
+    RefreshTokenResponse:
+      description: A newly-issued access token.
+      type: object
+      required: [accessToken, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: A short-lived JWT access token, for the Authorization header.
+        expiresIn:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Seconds until the access token expires.
   securitySchemes:
     bearerAuth:
       type: http

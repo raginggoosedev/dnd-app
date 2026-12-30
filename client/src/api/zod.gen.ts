@@ -21,6 +21,14 @@ export const zCurrentUserResponse = z.object({
 });
 
 /**
+ * A newly-issued access token.
+ */
+export const zRefreshTokenResponse = z.object({
+    accessToken: z.string(),
+    expiresIn: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
  * The server is running.
  */
 export const zGetHealthResponse = zHealthResponse;
@@ -29,3 +37,8 @@ export const zGetHealthResponse = zHealthResponse;
  * The current user's account.
  */
 export const zGetCurrentUserResponse = zCurrentUserResponse;
+
+/**
+ * A new access token.
+ */
+export const zRefreshAccessTokenResponse = zRefreshTokenResponse;
