@@ -57,6 +57,18 @@ class CampaignsControllerTest(
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 
+    private fun deleteCampaign(
+        id: String,
+        token: String? = null,
+    ): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/api/v1/campaigns/$id")).DELETE()
+        if (token != null) request.header("Authorization", "Bearer $token")
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    }
+
+    private fun campaignOwnedBy(owner: User): UUID =
+        campaigns.save(Campaign(owner = owner, name = "Out of the Abyss", description = "Escape from the Underdark.")).id!!
+
     /** Saves an ordinary user (no special roles) and returns it with an access token for it. */
     private fun userWithToken(): Pair<User, String> {
         // Usernames and emails are unique, and the database outlives a single test.
@@ -150,6 +162,59 @@ class CampaignsControllerTest(
     @Test
     fun `returns 400 for a malformed ID`() {
         val res = get("/api/v1/campaigns/not-a-uuid")
+
+        assertEquals(400, res.statusCode())
+    }
+
+    @Test
+    fun `the owner can delete their campaign`() {
+        val (owner, token) = userWithToken()
+        val id = campaignOwnedBy(owner)
+
+        val res = deleteCampaign(id.toString(), token)
+
+        assertEquals(204, res.statusCode())
+        assertEquals("", res.body())
+        assertEquals(false, campaigns.existsById(id), "the campaign should be gone from the database")
+    }
+
+    @Test
+    fun `deleting a campaign requires a valid token`() {
+        val (owner, _) = userWithToken()
+        val id = campaignOwnedBy(owner)
+
+        assertEquals(401, deleteCampaign(id.toString(), token = null).statusCode())
+        assertEquals(401, deleteCampaign(id.toString(), token = "not-a-jwt").statusCode())
+
+        assertEquals(true, campaigns.existsById(id), "the campaign should not have been deleted")
+    }
+
+    @Test
+    fun `only the owner can delete a campaign`() {
+        val (owner, _) = userWithToken()
+        val (_, otherToken) = userWithToken()
+        val id = campaignOwnedBy(owner)
+
+        val res = deleteCampaign(id.toString(), otherToken)
+
+        assertEquals(403, res.statusCode())
+        assertEquals(true, campaigns.existsById(id), "the campaign should not have been deleted")
+    }
+
+    @Test
+    fun `deleting a campaign that doesn't exist returns 404`() {
+        val (_, token) = userWithToken()
+
+        val res = deleteCampaign("7c9e6679-7425-40de-944b-e07fc1f90ae7", token)
+
+        assertEquals(404, res.statusCode())
+    }
+
+    @Test
+    fun `deleting with a malformed ID returns 400`() {
+        val (_, token) = userWithToken()
+
+        val res = deleteCampaign("not-a-uuid", token)
 
         assertEquals(400, res.statusCode())
     }
