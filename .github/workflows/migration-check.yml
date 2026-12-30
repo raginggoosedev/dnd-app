@@ -105,7 +105,3 @@ jobs:
           timeout 120 java -jar server/build/libs/server.jar \
             --spring.main.web-application-type=none \
             --spring.flyway.enabled=false
-        run: |
-          timeout 120 java -jar server/build/libs/server.jar \
-            --spring.main.web-application-type=none \
-            --spring.flyway.enabled=false
