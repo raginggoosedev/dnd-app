@@ -12,6 +12,12 @@ import java.util.UUID
  */
 @Component
 class CurrentUser {
+    /**
+     * Returns the UUID of the currently authenticated user.
+     *
+     * @throws AuthenticationCredentialsNotFoundException if no authenticated
+     * JWT identity is associated with the current request.
+     */
     fun requireId(): UUID {
         val authentication =
             SecurityContextHolder.getContext().authentication

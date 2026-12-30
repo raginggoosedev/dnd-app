@@ -19,6 +19,10 @@ import java.util.Base64
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 
+/**
+ * Configures JWT signing and verification, including the signing key,
+ * encoder, decoder and token validation policies.
+ */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(JwtProperties::class)
 class JwtConfiguration {
@@ -85,8 +89,10 @@ class JwtConfiguration {
             MappedJwtClaimSetConverter.withDefaults(emptyMap())
 
         decoder.setClaimSetConverter { claims ->
-            if (claims["iat"] == null || claims["exp"] == null) {
-                throw BadJwtException("Missing token timestamps")
+            // Reject a missing issuance time before default claim conversion
+            // can synthesize it from the expiration timestamp.
+            if (claims["iat"] == null) {
+                throw BadJwtException("Missing token issuance time")
             }
 
             requireNotNull(claimConverter.convert(claims))

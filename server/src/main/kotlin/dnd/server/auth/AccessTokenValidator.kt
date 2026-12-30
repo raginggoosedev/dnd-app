@@ -50,7 +50,7 @@ class AccessTokenValidator(
             return invalid("Invalid token issuance time")
         }
 
-        if (!expiresAt.isAfter(now) || !expiresAt.isAfter(issuedAt)) {
+        if (expiresAt <= now || expiresAt <= issuedAt) {
             return invalid("Invalid token expiration time")
         }
 
